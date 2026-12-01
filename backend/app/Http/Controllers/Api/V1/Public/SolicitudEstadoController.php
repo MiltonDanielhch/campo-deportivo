@@ -8,6 +8,7 @@ use App\Models\SolicitudReserva;
 use App\Services\ConfirmacionCobroService;
 use App\Integrations\Recaudaciones\RecaudacionesApiClientInterface;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Consulta pública del estado de una solicitud (HU-D7).
@@ -48,7 +49,7 @@ class SolicitudEstadoController extends Controller
                 }
             } catch (\Exception $e) {
                 // Si falla la consulta a SIREB, no bloquear: devolver el estado local
-                \Log::channel('sireb')->warning('Error al verificar estado SIREB en consulta pública', [
+                Log::channel('sireb')->warning('Error al verificar estado SIREB en consulta pública', [
                     'codigo_seguimiento' => $codigoSeguimiento,
                     'error' => $e->getMessage(),
                 ]);

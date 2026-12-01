@@ -96,4 +96,52 @@ class SolicitudEstadoControllerTest extends TestCase
 
         $response->assertStatus(404);
     }
+
+public function test_consulta_confirmada_con_dos_franjas_devuelve_dos_reservas_unicas(): void
+    {
+        $this->solicitud->update([
+            'estado' => EstadoSolicitudReserva::Confirmada,
+            'monto_total' => 200.00,
+        ]);
+
+        $detalle = $this->solicitud->detalles()->first();
+        $fecha = $detalle->fecha_reserva;
+
+        $r1 = Reserva::create([
+            'solicitud_reserva_id' => $this->solicitud->id,
+            'solicitud_reserva_detalle_id' => $detalle->id,
+            'codigo_reserva' => 'RSV-20261130-FR01',
+            'campo_id' => $detalle->campo_id,
+            'fecha_reserva' => $fecha,
+            'hora_inicio' => '18:00',
+            'hora_fin' => '19:00',
+            'monto_pagado' => 100.00,
+            'confirmado_en' => now(),
+        ]);
+
+        $r2 = Reserva::create([
+            'solicitud_reserva_id' => $this->solicitud->id,
+            'solicitud_reserva_detalle_id' => $detalle->id,
+            'codigo_reserva' => 'RSV-20261130-FR02',
+            'campo_id' => $detalle->campo_id,
+            'fecha_reserva' => $fecha,
+            'hora_inicio' => '19:00',
+            'hora_fin' => '20:00',
+            'monto_pagado' => 100.00,
+            'confirmado_en' => now(),
+        ]);
+
+        $response = $this->getJson('/api/v1/public/solicitudes-reserva/RES-20260916-EST01/estado');
+
+        $response->assertStatus(200);
+        $response->assertJsonPath('data.estado', 'confirmada');
+        $response->assertJsonCount(2, 'data.reservas');
+
+        // Verificamos también que el resource deduplica una colección con repetidos
+        $this->solicitud->load('reservas.campo');
+        $this->solicitud->setRelation('reservas', collect([$r1, $r2, clone $r1]));
+
+        $resuelto = (new \App\Http\Resources\SolicitudEstadoResource($this->solicitud))->resolve(request());
+        $this->assertCount(2, $resuelto['reservas']);
+    }
 }

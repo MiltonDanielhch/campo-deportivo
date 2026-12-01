@@ -49,14 +49,22 @@ class SolicitudEstadoResource extends JsonResource
 
             'reservas' => $this->when(
                 $this->estado->value === 'confirmada',
-                fn () => $this->reservas->map(fn ($reserva) => [
-                    'codigo_reserva' => $reserva->codigo_reserva,
-                    'campo_nombre' => $reserva->campo->nombre,
-                    'fecha' => $reserva->fecha_reserva->format('Y-m-d'),
-                    'hora_inicio' => substr($reserva->hora_inicio, 0, 5),
-                    'hora_fin' => substr($reserva->hora_fin, 0, 5),
-                    'confirmado_en' => $reserva->confirmado_en?->toIso8601String(),
-                ]),
+                fn () => $this->reservas
+                    ->unique(fn ($reserva) => implode('|', [
+                        $reserva->codigo_reserva ?? '',
+                        $reserva->fecha_reserva?->format('Y-m-d') ?? '',
+                        substr((string) $reserva->hora_inicio, 0, 5),
+                        substr((string) $reserva->hora_fin, 0, 5),
+                    ]))
+                    ->values()
+                    ->map(fn ($reserva) => [
+                        'codigo_reserva' => $reserva->codigo_reserva,
+                        'campo_nombre' => $reserva->campo->nombre,
+                        'fecha' => $reserva->fecha_reserva->format('Y-m-d'),
+                        'hora_inicio' => substr($reserva->hora_inicio, 0, 5),
+                        'hora_fin' => substr($reserva->hora_fin, 0, 5),
+                        'confirmado_en' => $reserva->confirmado_en?->toIso8601String(),
+                    ]),
             ),
         ];
     }

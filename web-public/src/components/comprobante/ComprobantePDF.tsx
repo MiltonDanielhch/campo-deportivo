@@ -67,7 +67,14 @@ function formatearFechaHoraLp(iso: string | null | undefined): string {
 }
 
 export default function ComprobantePDF({ datos }: ComprobantePDFProps) {
-  const reservas = datos.reservas ?? [];
+  const reservas = Array.from(
+    new Map(
+      (datos.reservas ?? []).map((r, idx) => [
+        `${r.codigo_reserva ?? ''}|${r.fecha}|${r.hora_inicio.slice(0, 5)}|${r.hora_fin.slice(0, 5)}|${r.codigo_reserva ? '' : idx}`,
+        r,
+      ]),
+    ).values(),
+  );
   // El resource NO manda confirmado_en a nivel raíz; vive dentro de cada reserva.
   const confirmadoEn = reservas[0]?.confirmado_en ?? null;
   const esConfirmada = datos.estado === 'confirmada';
@@ -200,7 +207,7 @@ export default function ComprobantePDF({ datos }: ComprobantePDFProps) {
           <div className="space-y-2">
             {reservas.map((r, i) => (
               <div
-                key={r.codigo_reserva}
+                key={`${r.codigo_reserva}-${r.fecha}-${r.hora_inicio}-${r.hora_fin}-${i}`}
                 className="flex items-start gap-3 bg-slate-50 rounded-xl p-4 print:bg-transparent print:border print:border-slate-200"
               >
                 <div className="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center flex-shrink-0 font-bold text-sm print:bg-teal-100 print:text-teal-700">
