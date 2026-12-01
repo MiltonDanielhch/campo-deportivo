@@ -184,4 +184,29 @@ class AsociacionAlumnoTest extends TestCase
             ->putJson("/api/v1/ciudadanos/alumnos/{$ajeno->id}", $this->alumnoPayload('44447777'))
             ->assertStatus(404);
     }
+
+    public function test_index_devuelve_lista_vacia_sin_error_cuando_no_hay_alumnos(): void
+    {
+        [$token] = $this->presidenteToken('22222222');
+
+        $this->withHeader('Authorization', "Bearer $token")
+            ->getJson('/api/v1/ciudadanos/alumnos')
+            ->assertStatus(200)
+            ->assertExactJson(['data' => []]);
+    }
+
+    public function test_index_bloqueado_para_ciudadano_comun(): void
+    {
+        $token = $this->postJson('/api/v1/ciudadanos/auth/registro', [
+            'ci' => '11111111',
+            'nombre_completo' => 'Vecino Suelto',
+            'password' => 'secreto123',
+            'password_confirmation' => 'secreto123',
+        ])->assertStatus(201)->json('data.token');
+
+        $this->withHeader('Authorization', "Bearer $token")
+            ->getJson('/api/v1/ciudadanos/alumnos')
+            ->assertStatus(403)
+            ->assertJsonPath('error', 'NO_ES_ASOCIACION');
+    }
 }

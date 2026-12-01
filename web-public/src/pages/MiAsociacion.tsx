@@ -22,14 +22,38 @@ export default function MiAsociacion() {
 
   const esAsociacion = !!ciudadano?.es_asociacion;
 
-  useEffect(() => {
-    if (!esAsociacion) return;
+useEffect(() => {
+    if (!esAsociacion) {
+      setAlumnos([]);
+      setError(null);
+      return;
+    }
+
+    let cancelled = false;
     setCargando(true);
+    setError(null);
+
     ciudadanoService
       .listarAlumnos()
-      .then(setAlumnos)
-      .catch(() => setError('No se pudo cargar la lista de alumnos.'))
-      .finally(() => setCargando(false));
+      .then((lista) => {
+        if (!cancelled) {
+          setAlumnos(lista);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError('No se pudo cargar la lista de alumnos.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setCargando(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [esAsociacion]);
 
   if (!ciudadano) return null;

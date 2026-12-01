@@ -53,8 +53,11 @@ export const ciudadanoService = {
   // ─── Fase 3 paso 1: catalogo de alumnos (presidente) ───
   // El interceptor de api.ts ya adjunta el token del presidente logueado,
   // entonces estas llamadas llevan Authorization sin tocar nada mas.
-  listarAlumnos: async (): Promise<Alumno[]> =>
-    (await api.get('/ciudadanos/alumnos')).data.data,
+  listarAlumnos: async (): Promise<Alumno[]> => {
+    const res = await api.get('/ciudadanos/alumnos');
+    const payload = res.data?.data ?? res.data;
+    return Array.isArray(payload) ? payload : [];
+  },
 
   crearAlumno: async (p: {
     ci: string;
