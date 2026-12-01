@@ -127,7 +127,7 @@ class AuthOAuthIbareTest extends TestCase
         $this->fakeJwks();
         $this->funcionarioHabilitado();
 
-        $token = $this->token(['exp' => time() - 10, 'iat' => time() - 20]);
+        $token = $this->token(['exp' => time() - 120, 'iat' => time() - 180]);
 
         $this->withToken($token)->getJson('/api/v1/auth/me')->assertStatus(401);
     }

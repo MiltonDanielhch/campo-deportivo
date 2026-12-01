@@ -209,4 +209,55 @@ class AsociacionAlumnoTest extends TestCase
             ->assertStatus(403)
             ->assertJsonPath('error', 'NO_ES_ASOCIACION');
     }
+
+    public function test_get_y_post_alumnos_funcionan_con_sesion_database_y_dominio_stateful(): void
+    {
+        config([
+            'session.driver' => 'database',
+            'sanctum.stateful' => ['canchas-dev.beni.gob.bo'],
+        ]);
+
+        [$token, $aid] = $this->presidenteToken('70000000');
+
+        $headers = [
+            'Authorization' => "Bearer $token",
+            'Origin' => 'https://canchas-dev.beni.gob.bo',
+            'Referer' => 'https://canchas-dev.beni.gob.bo/mi-asociacion',
+        ];
+
+        $this->withHeaders($headers)
+            ->getJson('/api/v1/ciudadanos/alumnos')
+            ->assertStatus(200)
+            ->assertExactJson(['data' => []]);
+
+        $this->withHeaders($headers)
+            ->postJson('/api/v1/ciudadanos/alumnos', [
+                'ci' => '12345678',
+                'nombre_completo' => 'Carmen Rivero',
+                'fecha_nacimiento' => '2022-02-28',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.ci', '12345678')
+            ->assertJsonPath('data.nombre_completo', 'Carmen Rivero');
+
+        $this->assertDatabaseHas('asociacion_alumnos', [
+            'asociacion_id' => $aid,
+            'ci' => '12345678',
+            'nombre_completo' => 'Carmen Rivero',
+        ]);
+    }
+
+    public function test_store_rechaza_fecha_nacimiento_en_formato_no_iso_con_422(): void
+    {
+        [$token] = $this->presidenteToken('70000000');
+
+        $this->withHeader('Authorization', "Bearer $token")
+            ->postJson('/api/v1/ciudadanos/alumnos', [
+                'ci' => '12345678',
+                'nombre_completo' => 'Carmen Rivero',
+                'fecha_nacimiento' => '28/02/2022',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['fecha_nacimiento']);
+    }
 }
