@@ -79,6 +79,51 @@ class SincronizarTarifasVariantesTest extends TestCase
         $this->assertDatabaseMissing('campos_deportivos', ['codigo' => 'SIR-SEDEDE-CV-MUNI']);
     }
 
+    public function test_cierra_tarifa_anterior_cuando_sireb_la_inactiva_en_sincronizacion(): void
+    {
+        $this->seed(ArancelVariantePilotoSeeder::class);
+        $campo = CampoDeportivo::where('codigo', 'CV-001')->firstOrFail();
+
+        $tarifaViejaId = '01a141f9-0000-7000-8000-000000000099';
+        TarifaCampo::create([
+            'campo_id' => $campo->id,
+            'servicio_sireb_id' => self::SVC_MUNI,
+            'tarifa_sireb_id' => $tarifaViejaId,
+            'etiqueta_sireb' => 'Diurno anterior',
+            'liquidable' => true,
+            'tarifario_estado' => 'vigente',
+            'estado_tarifa_sireb' => 'activo',
+            'categorias_sireb' => [],
+            'perfil' => null,
+            'clasificacion' => 'diurna',
+            'precio_por_hora' => 45.00,
+            'vigente_desde' => now()->subDays(5),
+            'vigente_hasta' => null,
+            'creado_por' => null,
+        ]);
+
+        $this->app->instance(
+            RecaudacionesApiClientInterface::class,
+            $this->clientConVariantes()
+        );
+
+        $this->artisan('sireb:sincronizar-tarifas')
+            ->assertExitCode(0);
+
+        $tarifaAnterior = TarifaCampo::where('tarifa_sireb_id', $tarifaViejaId)->firstOrFail();
+        $this->assertNotNull($tarifaAnterior->vigente_hasta);
+
+        $diurnasActivas = TarifaCampo::where('campo_id', $campo->id)
+            ->where('servicio_sireb_id', self::SVC_MUNI)
+            ->where('clasificacion', 'diurna')
+            ->whereNull('vigente_hasta')
+            ->get();
+
+        $this->assertCount(1, $diurnasActivas);
+        $this->assertSame(self::TARIFA_MUNI_DIURNA, $diurnasActivas->first()->tarifa_sireb_id);
+        $this->assertSame(30.00, (float) $diurnasActivas->first()->precio_por_hora);
+    }
+
     private function clientConVariantes(): RecaudacionesApiClientInterface
     {
         $mock = Mockery::mock(RecaudacionesApiClientInterface::class);

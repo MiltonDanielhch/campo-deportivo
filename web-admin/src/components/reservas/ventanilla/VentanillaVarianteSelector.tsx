@@ -101,22 +101,31 @@ export function VentanillaVarianteSelector({
 
           {varianteSeleccionada?.tarifas?.length ? (
             <div className="flex flex-wrap gap-2 pt-1">
-              {varianteSeleccionada.tarifas.map((t) => {
+              {Array.from(
+                new Map(
+                  varianteSeleccionada.tarifas.map((t, idx) => {
+                    const etiqueta = (t.etiqueta ?? t.clasificacion ?? 'Tarifa').trim();
+                    const montoNum = Number(t.monto);
+                    const clave = `${t.clasificacion ?? ''}|${etiqueta.toLowerCase()}|${Number.isFinite(montoNum) ? montoNum.toFixed(2) : t.monto}|${t.tarifa_sireb_id ?? idx}`;
+                    return [clave, { ...t, _etiqueta: etiqueta, _monto: montoNum, _clave: clave }];
+                  }),
+                ).values(),
+              ).map((t) => {
                 const aplicable =
                   haySlots &&
                   (t.clasificacion === 'unica' ||
                     t.clasificacion === clasificacionAplicable);
                 return (
                   <Badge
-                    key={t.tarifa_sireb_id}
+                    key={t._clave}
                     variant={aplicable ? 'default' : 'secondary'}
                     className="gap-1.5"
                   >
                     <span className="text-xs">
-                      {t.etiqueta ?? t.clasificacion ?? 'Tarifa'}
+                      {t._etiqueta}
                     </span>
                     <span className="text-xs font-semibold tabular-nums">
-                      Bs {Number(t.monto).toFixed(2)}
+                      Bs {Number.isFinite(t._monto) ? t._monto.toFixed(2) : '0.00'}
                     </span>
                   </Badge>
                 );

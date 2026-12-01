@@ -283,4 +283,61 @@ class SolicitudReservaVentanillaVarianteTest extends TestCase
             (string) $response->json('errors.franjas.0')
         );
     }
+
+    public function test_admin_crea_reserva_en_ventanilla_sin_422_si_hubo_tarifa_cerrada_previa(): void
+    {
+        Queue::fake();
+        Sanctum::actingAs($this->admin);
+
+        TarifaCampo::create([
+            'campo_id' => $this->campo->id,
+            'servicio_sireb_id' => self::SVC_MUNI,
+            'tarifa_sireb_id' => '01a141fb-0000-7000-8000-000000000022',
+            'etiqueta_sireb' => 'Diurno anterior',
+            'liquidable' => true,
+            'tarifario_estado' => 'vigente',
+            'estado_tarifa_sireb' => 'inactivo',
+            'categorias_sireb' => [],
+            'perfil' => null,
+            'clasificacion' => 'diurna',
+            'precio_por_hora' => 20.00,
+            'vigente_desde' => now()->subDays(10),
+            'vigente_hasta' => now()->subDay(),
+            'creado_por' => null,
+        ]);
+
+        $itemsCapturados = null;
+        $client = Mockery::mock(RecaudacionesApiClientInterface::class);
+        $client->shouldReceive('buscarCliente')->once()->andReturn(['id' => self::CLIENTE_SIREB]);
+        $client->shouldReceive('crearLiquidacion')->once()->andReturnUsing(function (...$args) use (&$itemsCapturados) {
+            $itemsCapturados = $args[0] ?? [];
+
+            return [
+                'id' => self::LIQUIDACION_SIREB,
+                'codigo_publico' => 'SIM-TEST-SIN-422',
+                'monto' => '30.00',
+                'fecha_vencimiento' => now()->addDays(3)->toDateString(),
+                'items' => $itemsCapturados,
+            ];
+        });
+        $this->app->instance(RecaudacionesApiClientInterface::class, $client);
+
+        $response = $this->postJson('/api/v1/admin/solicitudes-reserva', [
+            'nombre_pagador' => 'Vecino Sin Duplicado',
+            'ci_nit_pagador' => '9876543',
+            'telefono_pagador' => '70000001',
+            'franjas' => [
+                [
+                    'campo_id' => $this->campo->id,
+                    'variante_id' => $this->muni->id,
+                    'fecha' => now()->addDay()->toDateString(),
+                    'hora_inicio' => '14:00:00',
+                    'hora_fin' => '15:00:00',
+                ],
+            ],
+        ]);
+
+        $response->assertStatus(201);
+        $this->assertSame([['tarifa_id' => self::TARIFA_MUNI_DIURNA, 'cantidad' => 1]], $itemsCapturados);
+    }
 }

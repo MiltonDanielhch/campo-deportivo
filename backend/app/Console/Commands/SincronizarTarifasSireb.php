@@ -88,6 +88,14 @@ class SincronizarTarifasSireb extends Command
                 }
                 $filas[] = [$campo->codigo, $tarifaSireb['etiqueta'] ?? '—', $local ? (float) $local->precio_por_hora : '—', $precioSireb, $clas->tipo->value.($clas->perfil ? " ({$clas->perfil})" : ''), $accion];
             }
+            if (! $dryRun && isset($servicio['id'])) {
+                $this->cerrarTarifasObsoletas(
+                    $campo,
+                    (string) $servicio['id'],
+                    $servicio['tarifas'] ?? [],
+                    $clasificador
+                );
+            }
         }
 
         $this->table(['Campo', 'Etiqueta SIREB', 'Precio local', 'Precio SIREB', 'Clasificación', 'Acción'], $filas);
@@ -188,23 +196,89 @@ class SincronizarTarifasSireb extends Command
         return $existentes;
     }
 
+    private function cerrarTarifasObsoletas(
+        CampoDeportivo $campo,
+        string $servicioSirebId,
+        array $tarifasSirebActivas,
+        ClasificadorTarifaSireb $clasificador,
+    ): void {
+        $activasIds = collect($tarifasSirebActivas)
+            ->filter(function (array $t): bool {
+                $estado = strtolower((string) ($t['estado'] ?? 'activo'));
+                $estadoTarifario = strtolower((string) ($t['tarifario_estado'] ?? 'vigente'));
+                $liquidable = (bool) ($t['liquidable'] ?? true);
+
+                return isset($t['id'])
+                    && $liquidable
+                    && in_array($estado, ['activo', 'activa', 'vigente'], true)
+                    && in_array($estadoTarifario, ['vigente', 'activo', 'activa'], true);
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->values()
+            ->all();
+
+        $idsValidosParaGrilla = collect($tarifasSirebActivas)
+            ->filter(function (array $t) use ($clasificador, $activasIds, $tarifasSirebActivas): bool {
+                if (! isset($t['id']) || ! in_array((string) $t['id'], $activasIds, true)) {
+                    return false;
+                }
+                $clas = $clasificador->clasificar($t, ['tarifas' => $tarifasSirebActivas]);
+
+                return $clas->tipo->value !== 'no_clasificada' || $clas->perfil !== null;
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->values()
+            ->all();
+
+        $query = TarifaCampo::query()
+            ->where('campo_id', $campo->id)
+            ->where('servicio_sireb_id', $servicioSirebId)
+            ->whereNull('vigente_hasta');
+
+        if (! empty($idsValidosParaGrilla)) {
+            $query->whereNotIn('tarifa_sireb_id', $idsValidosParaGrilla);
+        }
+
+        $query->update(['vigente_hasta' => now()]);
+    }
+
     private function espejar(CampoDeportivo $campo, array $servicio, array $tarifaSireb, ClasificacionTarifa $clas, float $precio, ?TarifaCampo $anterior): TarifaCampo
     {
         return DB::transaction(function () use ($campo, $servicio, $tarifaSireb, $clas, $precio, $anterior): TarifaCampo {
+            $ahora = now();
+            $servicioId = $servicio['id'] ?? $campo->servicio_sireb_id;
+
             $snapshot = $anterior?->only(['id', 'tipo_tarifa', 'clasificacion', 'perfil', 'precio_por_hora', 'vigente_desde', 'vigente_hasta', 'tarifario_estado', 'liquidable']);
             if ($anterior) {
-                $anterior->update(['vigente_hasta' => now()]);
+                $anterior->update(['vigente_hasta' => $ahora]);
             }
+
+            TarifaCampo::query()
+                ->where('campo_id', $campo->id)
+                ->where('servicio_sireb_id', $servicioId)
+                ->where('clasificacion', $clas->tipo->value)
+                ->where(function ($q) use ($clas): void {
+                    if ($clas->perfil === null) {
+                        $q->whereNull('perfil');
+                    } else {
+                        $q->where('perfil', $clas->perfil);
+                    }
+                })
+                ->whereNull('vigente_hasta')
+                ->when($anterior, fn ($q) => $q->where('id', '!=', $anterior->id))
+                ->update(['vigente_hasta' => $ahora]);
+
             $tipoViejo = match ($clas->tipo) {
                 TipoTarifaSireb::Diurna => 'diurna',
                 TipoTarifaSireb::Nocturna => 'nocturna',
                 default => null,
             };
-            $ahora = now();
             $nueva = TarifaCampo::create([
                 'campo_id' => $campo->id,
                 'tarifa_sireb_id' => $tarifaSireb['id'],
-                'servicio_sireb_id' => $servicio['id'] ?? $campo->servicio_sireb_id,
+                'servicio_sireb_id' => $servicioId,
                 'etiqueta_sireb' => $tarifaSireb['etiqueta'] ?? null,
                 'liquidable' => (bool) ($tarifaSireb['liquidable'] ?? true),
                 'tarifario_estado' => $tarifaSireb['tarifario_estado'] ?? null,
@@ -316,6 +390,13 @@ class SincronizarTarifasSireb extends Command
                     );
                 }
             }
+
+            $this->cerrarTarifasObsoletas(
+                $variante->campo,
+                $servicioId,
+                $servicio['tarifas'] ?? [],
+                $clasificador
+            );
         }
 
         if (! $dryRun) {

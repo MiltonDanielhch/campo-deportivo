@@ -11,11 +11,34 @@ function aSegundosHora(h: string): number {
   return (hh || 0) * 3600 + (mm || 0) * 60 + (ss || 0);
 }
 
+function deduplicarTarifas(
+  tarifas: VarianteArancelariaTarifa[],
+): VarianteArancelariaTarifa[] {
+  const vistas = new Set<string>();
+  const resultado: VarianteArancelariaTarifa[] = [];
+
+  for (const t of tarifas) {
+    const montoNum = Number(t.monto);
+    const clave = [
+      t.tarifa_sireb_id ?? '',
+      t.clasificacion ?? '',
+      (t.etiqueta ?? '').trim().toLowerCase(),
+      Number.isFinite(montoNum) ? montoNum.toFixed(2) : String(t.monto ?? ''),
+    ].join('|');
+
+    if (vistas.has(clave)) continue;
+    vistas.add(clave);
+    resultado.push(t);
+  }
+
+  return resultado;
+}
+
 function resolverTarifaServicio(
   v: VarianteArancelaria,
   clasif: string | null,
 ): VarianteArancelariaTarifa | null {
-  const t = v.tarifas;
+  const t = deduplicarTarifas(v.tarifas ?? []);
   const unica = t.find((x) => x.clasificacion === 'unica');
   if (unica) return unica;
   if (t.length === 1) return t[0];
@@ -68,7 +91,7 @@ export function useVentanillaPricing(params: {
     if (slots.length === 0) return 0;
 
     if (varianteSeleccionada) {
-      const tarifas = varianteSeleccionada.tarifas;
+      const tarifas = deduplicarTarifas(varianteSeleccionada.tarifas ?? []);
       const unica = tarifas.find((t) => t.clasificacion === 'unica');
 
       const precioDe = (inicio: string): number => {

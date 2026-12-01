@@ -153,6 +153,60 @@ class SolicitudReservaVarianteServiceTest extends TestCase
         $this->assertNull($itemsCapturados, 'No se debe llamar a SIREB si falta la variante obligatoria.');
     }
 
+    public function test_crea_reserva_con_variante_cuando_tarifa_anterior_fue_cerrada(): void
+    {
+        Queue::fake();
+
+        $campo = $this->crearCampoConVariantes();
+        $itemsCapturados = null;
+        $this->mockSirebClient($itemsCapturados);
+
+        // Simulamos una tarifa anterior ya cerrada (vigente_hasta != null) para la misma clasificación
+        TarifaCampo::create([
+            'campo_id' => $campo->id,
+            'servicio_sireb_id' => self::SVC_DPTO,
+            'tarifa_sireb_id' => '01a141f9-0000-7000-8000-000000000011',
+            'etiqueta_sireb' => 'Diurno viejo',
+            'liquidable' => true,
+            'tarifario_estado' => 'vigente',
+            'estado_tarifa_sireb' => 'inactivo',
+            'categorias_sireb' => [],
+            'perfil' => null,
+            'clasificacion' => 'diurna',
+            'precio_por_hora' => 15.00,
+            'vigente_desde' => now()->subDays(10),
+            'vigente_hasta' => now()->subDay(),
+            'creado_por' => null,
+        ]);
+
+        $variante = ArancelVariante::query()
+            ->where('campo_id', $campo->id)
+            ->where('codigo', 'DPTO')
+            ->firstOrFail();
+
+        $dto = new SolicitudReservaDTO(
+            nombrePagador: 'Asociado '.$this->randomSuffix(),
+            telefonoPagador: '70000000',
+            ciNitPagador: '1234567',
+            franjas: [
+                new FranjaSolicitadaDTO(
+                    campoId: $campo->id,
+                    fecha: $this->manana(),
+                    horaInicio: '10:00:00',
+                    horaFin: '11:00:00',
+                    varianteId: $variante->id,
+                ),
+            ],
+            ipCobrador: '127.0.0.1',
+        );
+
+        $resultado = app(SolicitudReservaService::class)->crear($dto, true);
+        $detalle = $resultado->solicitud->detalles()->firstOrFail();
+
+        $this->assertSame(self::TARIFA_DPTO_DIURNA, $detalle->tarifa_sireb_id);
+        $this->assertSame(25.00, (float) $detalle->tarifa_aplicada);
+    }
+
     private function crearCampoConVariantes(): CampoDeportivo
     {
         $tipo = TipoCampo::firstOrCreate(
