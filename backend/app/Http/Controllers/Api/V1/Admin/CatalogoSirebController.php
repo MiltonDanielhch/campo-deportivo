@@ -86,7 +86,7 @@ class CatalogoSirebController extends Controller
                         'vinculacion_tipo' => 'directo',
                         'variante_id' => null,
                     ];
-                } elseif ($sirebId && $variantes->has($sirebId)) {
+                } elseif ($sirebId && $variantes->has($sirebId) && $variantes->get($sirebId)->campo) {
                     // Caso B: Vínculo por variante (N servicios SIREB sobre 1 campo físico)
                     $vinculacion = 'vinculado';
                     $tipoVinculacion = 'variante';
@@ -158,6 +158,12 @@ class CatalogoSirebController extends Controller
             $porVariantes = $coleccion->where('tipo_vinculacion', 'variante')->count();
             $sinVincular = $coleccion->where('vinculacion', 'sin_vincular')->count();
 
+            $fueraDeAlcance = $coleccion
+                ->where('vinculacion', 'sin_vincular')
+                ->where('accion_recomendada', 'fuera_de_alcance')
+                ->count();
+            $huecosAccionables = max(0, $sinVincular - $fueraDeAlcance);
+
             return response()->json([
                 'data' => $data,
                 'meta' => [
@@ -168,6 +174,8 @@ class CatalogoSirebController extends Controller
                     'vinculados_directos' => $directos,
                     'vinculados_por_variante' => $porVariantes,
                     'sin_vincular' => $sinVincular,
+                    'huecos_accionables' => $huecosAccionables,
+                    'fuera_de_alcance' => $fueraDeAlcance,
                 ],
             ]);
         } catch (\Throwable $e) {

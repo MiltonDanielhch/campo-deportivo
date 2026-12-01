@@ -355,37 +355,37 @@ export default function CamposDeportivos() {
   };
 
   const vinculacionPorCampo = useMemo(() => {
-  const map = new Map<
-    string,
-    {
-      directo?: CatalogoSirebItem;
-      variantes: CatalogoSirebItem[];
+    const map = new Map<
+      string,
+      {
+        directo?: CatalogoSirebItem;
+        variantes: CatalogoSirebItem[];
+      }
+    >();
+
+    for (const item of catalogoSireb) {
+      if (item.vinculacion !== 'vinculado' || !item.campo_local?.id) continue;
+
+      const campoId = item.campo_local.id;
+      const entry = map.get(campoId) ?? { variantes: [] };
+      const campoLocalEnPagina = campos.find((c) => c.id === campoId);
+
+      const esDirecto =
+        item.tipo_vinculacion === 'directo' ||
+        item.campo_local.vinculacion_tipo === 'directo' ||
+        (!!campoLocalEnPagina && campoLocalEnPagina.servicio_sireb_id === item.sireb.id);
+
+      if (esDirecto && !entry.directo) {
+        entry.directo = item;
+      } else {
+        entry.variantes.push(item);
+      }
+
+      map.set(campoId, entry);
     }
-  >();
 
-  for (const item of catalogoSireb) {
-    const campoId = item.campo_local?.id;
-    if (!campoId) continue;
-
-    const entry = map.get(campoId) ?? { variantes: [] };
-
-    const campo = campos.find((c) => c.id === campoId);
-
-    const esDirecto =
-      item.tipo_vinculacion === 'directo' ||
-      (!!campo && campo.servicio_sireb_id === item.sireb.id);
-
-    if (esDirecto) {
-      entry.directo = item;
-    } else {
-      entry.variantes.push(item);
-    }
-
-    map.set(campoId, entry);
-  }
-
-  return map;
-}, [catalogoSireb, campos]);
+    return map;
+  }, [catalogoSireb, campos]);
 
   const abrirNuevo = () => {
     setModo('crear');
@@ -487,20 +487,31 @@ export default function CamposDeportivos() {
     mantenimiento: campos.filter((c) => c.estado === 'mantenimiento').length,
   };
 
-  const statsSireb = {
-      total: catalogoSireb.length,
-      vinculados: catalogoSireb.filter((i) => i.vinculacion === 'vinculado').length,
-      directos: catalogoSireb.filter((i) => i.tipo_vinculacion === 'directo').length,
-      porVariantes: catalogoSireb.filter((i) => i.tipo_vinculacion === 'variante').length,
-      sinCampoLocal: catalogoSireb.filter((i) => i.vinculacion === 'sin_vincular').length,
-      // [B90b] fueraDeAlcance = legítimos no-gestionables (kiosco/hospedaje/espectáculo/
-      // curso/gimnasio). Los accionables (crear simple + agregar variante + revisar +
-      // módulo piscina) = sinCampoLocal - fueraDeAlcance, se calcula en el card pa' no
-      // enumerar buckets y no volver a sub-contar (B90 contaba solo crear_campo_simple).
-    fueraDeAlcance: catalogoSireb.filter(
-          (i) => i.vinculacion === 'sin_vincular' && i.accion_recomendada === 'fuera_de_alcance',
-        ).length,
-      };
+  const statsSireb = useMemo(() => {
+    const total = catalogoSireb.length;
+    const vinculados = catalogoSireb.filter((i) => i.vinculacion === 'vinculado').length;
+    const directos = catalogoSireb.filter(
+      (i) => i.vinculacion === 'vinculado' && i.tipo_vinculacion === 'directo',
+    ).length;
+    const porVariantes = catalogoSireb.filter(
+      (i) => i.vinculacion === 'vinculado' && i.tipo_vinculacion === 'variante',
+    ).length;
+    const sinCampoLocal = catalogoSireb.filter((i) => i.vinculacion === 'sin_vincular').length;
+    const fueraDeAlcance = catalogoSireb.filter(
+      (i) => i.vinculacion === 'sin_vincular' && i.accion_recomendada === 'fuera_de_alcance',
+    ).length;
+    const accionables = Math.max(0, sinCampoLocal - fueraDeAlcance);
+
+    return {
+      total,
+      vinculados,
+      directos,
+      porVariantes,
+      sinCampoLocal,
+      fueraDeAlcance,
+      accionables,
+    };
+  }, [catalogoSireb]);
 
     const categoriasDisponibles = useMemo(
     () => Array.from(new Set(catalogoSireb.map((i) => i.clasificacion))).sort(),
@@ -616,9 +627,7 @@ export default function CamposDeportivos() {
               {vistaSireb ? 'Huecos accionables (sin campo)' : 'En mantenimiento'}
             </p>
             <p className="text-xl font-bold">
-              {vistaSireb
-                ? statsSireb.sinCampoLocal - statsSireb.fueraDeAlcance
-                : stats.mantenimiento}
+              {vistaSireb ? statsSireb.accionables : stats.mantenimiento}
             </p>
             {vistaSireb && (
               <p className="text-xs text-muted-foreground">
