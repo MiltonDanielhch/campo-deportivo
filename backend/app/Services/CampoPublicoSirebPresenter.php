@@ -172,10 +172,41 @@ class CampoPublicoSirebPresenter
                 ]);
             }
 
+            if ($this->tieneConfiguracionConvenioOSireb($campo)) {
+                return array_merge($base, $this->soloConvenioSinTarifaPublica(), [
+                    'convenio' => null,
+                ]);
+            }
+
             return array_merge($base, $this->noVinculado(), ['convenio' => null]);
         }
 
+        if ($tarifasNorma->isEmpty() && $convenioPayload === null && $this->tieneConfiguracionConvenioOSireb($campo)) {
+            return array_merge($base, $this->soloConvenioSinTarifaPublica(), [
+                'convenio' => null,
+            ]);
+        }
+
         return array_merge($base, $this->desdeLocal($campo, $tarifasNorma), ['convenio' => $convenioPayload]);
+    }
+
+    /**
+     * Indica si el campo tiene algún servicio SIREB o variante activa configurada
+     * (por ejemplo, una variante de convenio), aunque para el visitante actual
+     * no haya tarifa pública abierta ni convenio visible.
+     */
+    private function tieneConfiguracionConvenioOSireb(CampoDeportivo $campo): bool
+    {
+        if (filled($campo->servicio_sireb_id) || filled($campo->servicio_sireb_codigo)) {
+            return true;
+        }
+
+        $variantes = $campo->relationLoaded('variantes') ? $campo->variantes : collect();
+
+        return $variantes->contains(
+            fn ($variante) => (bool) ($variante->activo ?? true)
+                && (filled($variante->servicio_sireb_id) || filled($variante->tipo_asociacion))
+        );
     }
 
     /**
@@ -203,7 +234,7 @@ class CampoPublicoSirebPresenter
         $norma = $tarifasCompletas
             ->filter(
                 fn (TarifaCampo $t) => $serviciosNorma->contains($t->servicio_sireb_id)
-                    || blank($t->servicio_sireb_id),
+                    || (blank($t->servicio_sireb_id) && $serviciosNorma->isEmpty() && $variantes->where('visible_publico', false)->isEmpty()),
             )
             ->keyBy('clasificacion');
 
@@ -290,7 +321,7 @@ class CampoPublicoSirebPresenter
     /**
      * [7a] Campo sin norma pero con convenio vigente del logueado: reservable
      * para él, con el precio de convenio como el único ofrecible. No expone
-     // 'sireb' (no hay servicio de norma en el catálogo vivo).
+     * 'sireb' (no hay servicio de norma en el catálogo vivo).
      */
     private function desdeConvenioSolo(Collection $tarifasConvenio): array
     {
@@ -312,6 +343,28 @@ class CampoPublicoSirebPresenter
     }
 
     /**
+     * Campo vinculado/configurado con convenio o servicio, pero sin tarifa pública
+     * abierta para el visitante actual (por ejemplo, anónimo frente a un campo
+     * exclusivo de convenio o sin norma pública).
+     *
+     * @return array<string, mixed>
+     */
+    private function soloConvenioSinTarifaPublica(): array
+    {
+        return [
+            'tarifas' => [
+                'diurna' => null,
+                'nocturna' => null,
+                'unica' => null,
+            ],
+            'sireb' => null,
+            'reservable_online' => false,
+            'mensaje_no_reservable' => 'Reserva sujeta a convenio de asociación o consulta en ventanilla (sin tarifa pública abierta).',
+            'fuente_precios' => 'SOLO_CONVENIO',
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function base(CampoDeportivo $campo): array
@@ -327,8 +380,8 @@ class CampoPublicoSirebPresenter
                 ]
                 : null,
             'direccion' => $campo->direccion,
-            'provincia' => $campo->provincia,      // ← F3
-            'municipio' => $campo->municipio,      // ← F3
+            'provincia' => $campo->provincia,
+            'municipio' => $campo->municipio,
             'imagen_url' => $campo->imagen_url,
             'latitud' => (float) $campo->latitud,
             'longitud' => (float) $campo->longitud,

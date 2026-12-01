@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { MapPin, ArrowRight, Sun, Lightbulb, AlertCircle, BadgeCheck, Building2 } from 'lucide-react';
+import {
+  MapPin,
+  ArrowRight,
+  Sun,
+  Lightbulb,
+  AlertCircle,
+  BadgeCheck,
+  Building2,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { CardContent } from '@/components/ui/card';
@@ -41,7 +49,7 @@ export default function CampoCard({ campo }: CampoCardProps) {
 
   const esOficial = campo.fuente_precios === 'SIREB' && campo.sireb != null;
   const esPiscina = campo.fuente_precios === 'SIREB_PERFIL';
-  // const codigoOficial = campo.sireb?.codigo ?? campo.servicio_sireb_codigo;
+  const esSoloConvenio = campo.fuente_precios === 'SOLO_CONVENIO';
   const imagenUrl = normalizarUrlImagen(campo.imagen_url);
 
   // Helper para formatear precio desde SIREB
@@ -69,6 +77,13 @@ export default function CampoCard({ campo }: CampoCardProps) {
       ? `Bs. ${min.toFixed(2)}`
       : `Bs. ${min.toFixed(2)} – Bs. ${max.toFixed(2)}`;
   };
+
+  const mensajeNoDisponible = esMantenimiento
+    ? 'No disponible temporalmente'
+    : campo.mensaje_no_reservable ||
+      (esSoloConvenio
+        ? 'Reserva sujeta a convenio de asociación o consulta en ventanilla (sin tarifa pública abierta).'
+        : 'No disponible para reserva online');
 
   return (
     <Link
@@ -107,6 +122,11 @@ export default function CampoCard({ campo }: CampoCardProps) {
               Oficial
             </Badge>
           )}
+          {esSoloConvenio && (
+            <Badge variant="secondary" className="gap-1 bg-amber-100 text-amber-900 hover:bg-amber-100 shadow-sm">
+              Convenio
+            </Badge>
+          )}
           <Badge
             variant={esMantenimiento ? 'secondary' : 'default'}
             className={
@@ -126,11 +146,6 @@ export default function CampoCard({ campo }: CampoCardProps) {
           <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
             {campo.tipo_campo?.nombre ?? 'Campo deportivo'}
           </p>
-          {/* {codigoOficial && (
-            <span className="font-mono text-[11px] text-slate-400">
-              {codigoOficial}
-            </span>
-          )} */}
         </div>
         <h3 className="text-lg font-bold leading-tight mb-2 group-hover:text-teal-700 transition-colors">
           {campo.nombre}
@@ -193,9 +208,9 @@ export default function CampoCard({ campo }: CampoCardProps) {
                   <span className="text-xs text-slate-500">nocturno / hora</span>
                 </div>
               ) : null}
-              {!diurna && !nocturna && (
+              {!diurna && !nocturna && !campo.convenio?.visible && (
                 <span className="text-xs text-slate-400 italic">
-                  Consultar precio
+                  {esSoloConvenio ? 'Solo convenio / Ventanilla' : 'Consultar precio'}
                 </span>
               )}
             </>
@@ -211,10 +226,7 @@ export default function CampoCard({ campo }: CampoCardProps) {
         ) : (
           <p className="text-sm text-orange-600 italic flex items-start gap-1">
             <AlertCircle className="w-3 h-3 flex-shrink-0 mt-0.5" />
-            {esMantenimiento
-              ? 'No disponible temporalmente'
-              : campo.mensaje_no_reservable ||
-                'No disponible para reserva online'}
+            <span>{mensajeNoDisponible}</span>
           </p>
         )}
       </CardContent>

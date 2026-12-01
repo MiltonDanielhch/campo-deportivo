@@ -81,6 +81,26 @@ class CampoControllerTest extends TestCase
         $this->assertEquals('mantenimiento', $campo['estado']);
     }
 
+    public function test_campo_sin_vinculo_sireb_ni_variantes_muestra_no_vinculado(): void
+    {
+        $sinVinculo = $this->crearCampo([
+            'servicio_sireb_id' => null,
+            'servicio_sireb_codigo' => null,
+        ]);
+
+        $response = $this->getJson('/api/v1/public/campos');
+
+        $response->assertOk();
+        $campo = collect($response->json('data'))->firstWhere('id', $sinVinculo->id);
+        $this->assertNotNull($campo);
+        $this->assertFalse($campo['reservable_online']);
+        $this->assertSame('NO_VINCULADO', $campo['fuente_precios']);
+        $this->assertSame(
+            'Este campo aún no está vinculado al catálogo de recaudaciones.',
+            $campo['mensaje_no_reservable']
+        );
+    }
+
     public function test_listado_no_requiere_token(): void
     {
         $this->crearCampo();

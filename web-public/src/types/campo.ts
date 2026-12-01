@@ -40,6 +40,7 @@ export interface TarifaPublica {
 export interface TarifasCampo {
   diurna?: TarifaPublica | null;
   nocturna?: TarifaPublica | null;
+  unica?: TarifaPublica | null;
 }
 
 export interface HorarioAtencion {
@@ -51,6 +52,21 @@ export interface HorarioAtencion {
 export interface TipoCampo {
   id: string;
   nombre: string;
+}
+
+export type FuentePreciosCampo =
+  | 'SIREB'
+  | 'SIREB_PERFIL'
+  | 'LOCAL_FALLBACK'
+  | 'SOLO_CONVENIO'
+  | 'NO_VINCULADO'
+  | (string & {});
+
+export interface ConvenioCampo {
+  visible: boolean;
+  variante_nombre: string | null;
+  precio_min: number | null;
+  precio_max: number | null;
 }
 
 export interface CampoPublico {
@@ -71,24 +87,20 @@ export interface CampoPublico {
   servicio_sireb_id?: string | null;
   /** Código oficial del servicio en SIREB (SEDEDE-CS1, 0005, …). */
   servicio_sireb_codigo?: string | null;
+  modalidad_reserva?: 'franja_horaria' | 'turno_por_perfil' | 'sin_reserva_online' | null;
   horarios_atencion?: HorarioAtencion[];
   tarifas?: TarifasCampo;
   sireb?: ServicioSireb | null;
   reservable_online: boolean;
   mensaje_no_reservable?: string | null;
-  fuente_precios?: string;
+  fuente_precios?: FuentePreciosCampo;
   /**
    * [7a] Precio de convenio, revelado SOLO al logueado con asociación vigente
    * cuyo tipo matchea una variante de convenio del campo. null para el anónimo
    * (invariante: el publico jamas ve precio de convenio).
    */
-  convenio?: {
-    visible: boolean;
-    variante_nombre: string | null;
-    precio_min: number | null;
-    precio_max: number | null;
-  } | null;
-} 
+  convenio?: ConvenioCampo | null;
+}
 
 export interface CamposResponse {
   data: CampoPublico[];
@@ -113,4 +125,12 @@ export interface UbicacionesResponse {
     provincias: string[];
     municipios: Record<string, string[]>;
   };
+}
+
+export interface TarifaPublica {
+  precio_por_hora: number;
+  etiqueta?: string;
+  tipo?: 'diurna' | 'nocturna' | 'unica' | string;
+  sireb_tarifa_id?: string | null;
+  vigente_desde?: string | null;
 }

@@ -20,44 +20,7 @@ import SelectorFechas from '@/components/campo/SelectorFechas';
 import GrillaDisponibilidad from '@/components/campo/GrillaDisponibilidad';
 import BarraCarrito from '@/components/campo/BarraCarrito';
 import PiscinaDetalle from './PiscinaDetalle';
-
-interface InfoTarifa {
-  precio_por_hora: number;
-  vigente_desde: string;
-  etiqueta?: string;
-  tipo?: 'diurna' | 'nocturna' | 'unica';
-  sireb_tarifa_id?: string | null;
-}
-
-interface HorarioAtencion {
-  dia_semana: number;
-  hora_apertura: string;
-  hora_cierre: string;
-}
-
-interface Campo {
-  id: string;
-  codigo?: string;
-  nombre: string;
-  nombre_local?: string;
-  tipo_campo?: { nombre: string } | null;
-  direccion: string;
-  estado: string;
-  latitud: number;
-  longitud: number;
-  imagen_url: string | null;
-  hora_inicio_noche: string;
-  servicio_sireb_id?: string | null;
-  servicio_sireb_codigo?: string | null;
-  fuente_precios?: string;
-  modalidad_reserva?: 'franja_horaria' | 'turno_por_perfil' | 'sin_reserva_online';
-  tarifas: {
-    diurna: InfoTarifa | null;
-    nocturna: InfoTarifa | null;
-    unica?: InfoTarifa | null;
-  };
-  horarios_atencion?: HorarioAtencion[];
-}
+import type { CampoPublico, HorarioAtencion, TarifaPublica } from '@/types/campo';
 
 interface Disponibilidad {
   abierto: boolean;
@@ -73,15 +36,15 @@ interface Disponibilidad {
 // así que dia_semana=7 (domingo) caía fuera del array = fila suelta sin etiqueta.
 const DIAS_SEMANA = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
-const formatHora = (hhmmss: string): string => hhmmss.substring(0, 5);
+const formatHora = (hhmmss?: string | null): string => (hhmmss ?? '').substring(0, 5);
 
 // Wrapper para pasar el ID a PiscinaDetalle
-function PiscinaDetalleWrapper({ campo }: { campo: Campo }) {
+function PiscinaDetalleWrapper({ campo }: { campo: CampoPublico }) {
   return <PiscinaDetalle campoId={campo.id} />;
 }
 
 /** Normaliza URLs locales al proxy CORS del backend. */
-const normalizarUrlImagen = (url: string | null): string | null => {
+const normalizarUrlImagen = (url: string | null | undefined): string | null => {
   if (!url) return null;
   if (url.startsWith('http')) return url;
   if (url.startsWith('/storage/')) {
@@ -92,7 +55,7 @@ const normalizarUrlImagen = (url: string | null): string | null => {
 
 export default function CampoDetalle() {
   const { id } = useParams<{ id: string }>();
-  const [campo, setCampo] = useState<Campo | null>(null);
+  const [campo, setCampo] = useState<CampoPublico | null>(null);
   const [disponibilidad, setDisponibilidad] = useState<Disponibilidad | null>(null);
   const [fecha, setFecha] = useState<string>(() => {
     const d = new Date();
@@ -176,6 +139,7 @@ export default function CampoDetalle() {
   }
 
   const esMantenimiento = campo.estado === 'mantenimiento';
+  const esSoloConvenio = campo.fuente_precios === 'SOLO_CONVENIO';
   const { diurna, nocturna, unica } = campo.tarifas ?? {
     diurna: null,
     nocturna: null,
@@ -197,7 +161,7 @@ export default function CampoDetalle() {
         <title>{campo.nombre} - Canchas Deportivas GAD Beni</title>
         <meta
           name="description"
-          content={`Reserva ${campo.nombre} (${campo.tipo_campo?.nombre ?? 'campo deportivo'}) en ${campo.direccion}.`}
+          content={`Reserva ${campo.nombre} (${campo.tipo_campo?.nombre ?? 'campo deportivo'}) en ${campo.direccion ?? 'Trinidad, Beni'}.`}
         />
       </Helmet>
 
@@ -268,10 +232,12 @@ export default function CampoDetalle() {
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight mb-1">
               {campo.nombre}
             </h1>
-            <p className="flex items-center gap-1.5 text-xs md:text-sm text-white/90">
-              <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
-              <span className="truncate">{campo.direccion}</span>
-            </p>
+            {campo.direccion && (
+              <p className="flex items-center gap-1.5 text-xs md:text-sm text-white/90">
+                <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate">{campo.direccion}</span>
+              </p>
+            )}
           </div>
         </section>
 
@@ -292,6 +258,16 @@ export default function CampoDetalle() {
             </div>
           ) : (
             <>
+              {esSoloConvenio && !tieneAlgunaTarifa && (
+                <div className="mb-5 flex gap-3 p-4 bg-amber-50 border border-amber-200 rounded-2xl">
+                  <Info className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
+                  <p className="text-sm text-amber-900">
+                    {campo.mensaje_no_reservable ||
+                      'Reserva sujeta a convenio de asociación o consulta en ventanilla (sin tarifa pública abierta).'}
+                  </p>
+                </div>
+              )}
+
               <div className="mb-4">
                 <h2 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
                   Elegí fecha y horario
@@ -341,11 +317,6 @@ export default function CampoDetalle() {
                 </div>
               ) : disponibilidad && disponibilidad.abierto ? (
                 <>
-                  {/* Leyenda — estandar R/Y/G: el color = estado de disponibilidad.
-                      Diurna/nocturna NO se comunica por color de bloque (eso lo hacen el
-                      icono y la etiqueta dentro del bloque, y los chips/TarjetaTarifas de
-                      arriba como clave de precio). Cada swatch coincide token-por-token
-                      con la clase del bloque en GrillaDisponibilidad. */}
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-3 text-xs">
                     <div className="flex items-center gap-1.5">
                       <span className="w-3 h-3 rounded-sm bg-emerald-50 border border-emerald-200" />
@@ -375,15 +346,15 @@ export default function CampoDetalle() {
                     campoNombre={campo.nombre}
                     fecha={fecha}
                     tarifas={{
-                      diurna,
-                      nocturna,
+                      diurna: diurna ?? null,
+                      nocturna: nocturna ?? null,
                       unica: unica ?? null,
-                    }}
-                    horaInicioNoche={campo.hora_inicio_noche}
+                    } as any}
+                    horaInicioNoche={campo.hora_inicio_noche ?? '18:00:00'}
                   />
 
                   <div className="mt-5 flex gap-3 p-3.5 bg-teal-50/60 border-l-4 border-teal-500 rounded-r-lg">
-                    <Info className="w-4 h-4 text-teal-600 flex-shrink-0 mt-0.5" />
+                    <Info className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
                     <p className="text-sm text-slate-700">
                       <span className="font-semibold">Tip:</span> podés
                       seleccionar múltiples franjas (hay un límite diario por
@@ -417,17 +388,18 @@ export default function CampoDetalle() {
                 </h3>
                 <div className="grid md:grid-cols-3 gap-4">
                   <TarjetaTarifas
-                    diurna={diurna}
-                    nocturna={nocturna}
+                    diurna={diurna ?? null}
+                    nocturna={nocturna ?? null}
                     unica={unica ?? null}
-                    horaInicioNoche={campo.hora_inicio_noche}
+                    horaInicioNoche={campo.hora_inicio_noche ?? '18:00:00'}
                     tieneAlgunaTarifa={tieneAlgunaTarifa}
+                    esSoloConvenio={esSoloConvenio}
                   />
                   <TarjetaHorarios horarios={horarios} />
                   <TarjetaComoLlegar
-                    direccion={campo.direccion}
-                    latitud={campo.latitud}
-                    longitud={campo.longitud}
+                    direccion={campo.direccion ?? ''}
+                    latitud={campo.latitud ?? 0}
+                    longitud={campo.longitud ?? 0}
                   />
                 </div>
               </section>
@@ -449,12 +421,14 @@ function TarjetaTarifas({
   unica,
   horaInicioNoche,
   tieneAlgunaTarifa,
+  esSoloConvenio,
 }: {
-  diurna: InfoTarifa | null;
-  nocturna: InfoTarifa | null;
-  unica: InfoTarifa | null;
+  diurna: TarifaPublica | null;
+  nocturna: TarifaPublica | null;
+  unica: TarifaPublica | null;
   horaInicioNoche: string;
   tieneAlgunaTarifa: boolean;
+  esSoloConvenio: boolean;
 }) {
   return (
     <Card className="border-slate-200 shadow-sm">
@@ -526,7 +500,11 @@ function TarjetaTarifas({
             )}
           </div>
         ) : (
-          <p className="text-sm text-slate-500 italic">Sin tarifas definidas.</p>
+          <p className="text-sm text-slate-500 italic">
+            {esSoloConvenio
+              ? 'Sin tarifa pública abierta (sujeto a convenio o ventanilla).'
+              : 'Sin tarifas definidas.'}
+          </p>
         )}
       </CardContent>
     </Card>

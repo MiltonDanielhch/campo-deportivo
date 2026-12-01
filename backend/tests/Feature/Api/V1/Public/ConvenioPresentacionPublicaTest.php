@@ -46,6 +46,26 @@ class ConvenioPresentacionPublicaTest extends TestCase
         $this->assertNull($item['convenio']);
     }
 
+    public function test_anonimo_en_campo_solo_convenio_ve_aviso_de_convenio_y_no_falta_de_vinculacion(): void
+    {
+        $this->mockCatalogoSirebLocalFallback();
+        $campo = $this->crearCampoSoloConvenio();
+
+        $res = $this->getJson('/api/v1/public/campos');
+        $res->assertOk();
+
+        $item = collect($res->json('data'))->firstWhere('id', $campo->id);
+        $this->assertNotNull($item);
+        $this->assertFalse($item['reservable_online']);
+        $this->assertNull($item['convenio']);
+        $this->assertSame('SOLO_CONVENIO', $item['fuente_precios']);
+        $this->assertNotSame(
+            'Este campo aún no está vinculado al catálogo de recaudaciones.',
+            $item['mensaje_no_reservable']
+        );
+        $this->assertStringContainsString('convenio', mb_strtolower((string) $item['mensaje_no_reservable']));
+    }
+
     public function test_asociado_municipal_logueado_ve_norma_y_convenio(): void
     {
         $this->mockCatalogoSirebLocalFallback();
@@ -120,6 +140,66 @@ class ConvenioPresentacionPublicaTest extends TestCase
         $mock->shouldReceive('ultimaActualizacion')->andReturn(null);
 
         $this->instance(CatalogoSirebService::class, $mock);
+    }
+
+    private function crearCampoSoloConvenio(): CampoDeportivo
+    {
+        $tipo = TipoCampo::firstOrCreate(['nombre' => 'Coliseo'], ['estado' => 'activo']);
+        $fecha = Carbon::now('America/La_Paz')->addDay();
+
+        $campo = CampoDeportivo::create([
+            'tipo_campo_id' => $tipo->id,
+            'codigo' => 'COL-'.uniqid(),
+            'nombre' => 'Coliseo Solo Convenio',
+            'direccion' => 'Trinidad',
+            'latitud' => -14.84,
+            'longitud' => -64.90,
+            'estado' => 'activo',
+            'modalidad_reserva' => \App\Enums\ModalidadReservaCampo::FranjaHoraria,
+            'hora_inicio_noche' => '18:00:00',
+            'servicio_sireb_id' => null,
+        ]);
+
+        HorarioAtencion::create([
+            'campo_id' => $campo->id,
+            'dia_semana' => $fecha->dayOfWeekIso,
+            'hora_apertura' => '08:00',
+            'hora_cierre' => '20:00',
+        ]);
+
+        $convenio = ArancelVariante::create([
+            'campo_id' => $campo->id,
+            'codigo' => 'CONV-DPTO',
+            'nombre' => 'Convenio Departamental',
+            'tipo_uso' => 'asociacion',
+            'servicio_sireb_id' => self::SVC_CONVENIO,
+            'servicio_sireb_codigo' => 'SEDEDE-001',
+            'unidad_medida' => 'hora',
+            'visible_publico' => false,
+            'activo' => true,
+            'orden' => 1,
+        ]);
+        $convenio->tipo_asociacion = 'departamental';
+        $convenio->save();
+
+        TarifaCampo::create([
+            'campo_id' => $campo->id,
+            'servicio_sireb_id' => self::SVC_CONVENIO,
+            'tarifa_sireb_id' => self::TARIFA_CONVENIO_DIURNA,
+            'etiqueta_sireb' => 'Diurno',
+            'liquidable' => true,
+            'tarifario_estado' => 'vigente',
+            'estado_tarifa_sireb' => 'activo',
+            'categorias_sireb' => [],
+            'perfil' => null,
+            'clasificacion' => 'diurna',
+            'precio_por_hora' => 30.00,
+            'vigente_desde' => now(),
+            'vigente_hasta' => null,
+            'creado_por' => null,
+        ]);
+
+        return $campo;
     }
 
     private function crearCampoConNormaYConvenio(): CampoDeportivo
