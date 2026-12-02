@@ -341,6 +341,8 @@ Route::prefix('v1/public')->middleware('throttle:60,1')->group(function () {
         ->group(function () {
             // Estatica ANTES de {asociacion} (convencion del repo, ver FIX piscina-export).
             Route::get('/por-responsable/{ci}', [AsociacionController::class, 'porResponsable']);
+            // Buscador de asociado (CI o nombre) pa' el autocompletado del pagador.
+            Route::get('/buscar', [AsociacionController::class, 'buscar']);
             // [Fase 3] alumnos de la asociacion pa' el multi-select de ventanilla.
             Route::get('/{asociacion}/alumnos', [AsociacionController::class, 'alumnos']);
 

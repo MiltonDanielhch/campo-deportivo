@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
+import type { Asociacion } from '@/types/asociaciones';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -97,6 +98,10 @@ export default function DialogCrearReservaVentanilla({
   const [nombre, setNombre] = useState('');
   const [ciNit, setCiNit] = useState('');
   const [telefono, setTelefono] = useState('');
+  // Asociación elegida en el buscador (para mostrar su estado aunque el CI
+  // no matchee una activa, p. ej. asociación inactiva).
+  const [asociacionSeleccionada, setAsociacionSeleccionada] =
+    useState<Asociacion | null>(null);
 
   const {
     asociacionDetectada,
@@ -105,6 +110,22 @@ export default function DialogCrearReservaVentanilla({
     cargandoAlumnos,
     reset: resetAsociacion,
   } = useVentanillaAsociacion(open, ciNit);
+
+  // Elegir del buscador: autocompleta nombre/CI-NIT/teléfono del responsable.
+  const handleSelectAsociado = (a: Asociacion) => {
+    setNombre(a.responsable_nombre);
+    setCiNit(a.responsable_ci);
+    setTelefono(a.responsable_telefono ?? '');
+    setAsociacionSeleccionada(a);
+  };
+
+  // Si el operador edita el CI a mano, la selección deja de aplicar.
+  const handleCiNitChange = (v: string) => {
+    setCiNit(v);
+    setAsociacionSeleccionada((prev) =>
+      prev && prev.responsable_ci === v.trim() ? prev : null,
+    );
+  };
 
   const [alumnosPorFranja, setAlumnosPorFranja] = useState<Record<string, string[]>>({});
 
@@ -167,6 +188,7 @@ export default function DialogCrearReservaVentanilla({
       setNombre('');
       setCiNit('');
       setTelefono('');
+      setAsociacionSeleccionada(null);
       resetAsociacion();
       setAlumnosPorFranja({});
       resetResultado();
@@ -303,11 +325,13 @@ export default function DialogCrearReservaVentanilla({
               nombre={nombre}
               onNombreChange={setNombre}
               ciNit={ciNit}
-              onCiNitChange={setCiNit}
+              onCiNitChange={handleCiNitChange}
               telefono={telefono}
               onTelefonoChange={setTelefono}
               asociacionCargando={asociacionCargando}
               asociacionDetectada={asociacionDetectada}
+              asociacionSeleccionada={asociacionSeleccionada}
+              onSelectAsociado={handleSelectAsociado}
             />
 
             <VentanillaEstimadoFooter

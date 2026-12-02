@@ -55,6 +55,36 @@ class AsociacionController extends Controller
     }
 
     /**
+     * Buscador de asociado pa' la ventanilla (autocompletado del pagador):
+     * matchea por CI o nombre del responsable, y por nombre o NIT de la
+     * asociacion. Devuelve [] si la consulta tiene menos de 3 caracteres.
+     *
+     * NO filtra por activo: el operador debe poder ver tambien las inactivas o
+     * sin convenio vigente y su estado (el front lo muestra con un badge). El
+     * convenio solo se ofrece si esVigente(), igual que porResponsable.
+     */
+    public function buscar(Request $r): JsonResponse
+    {
+        $q = trim((string) $r->input('q', ''));
+
+        if (mb_strlen($q) < 3) {
+            return response()->json(['data' => []]);
+        }
+
+        $t = '%'.$q.'%';
+        $asociaciones = Asociacion::query()
+            ->where(fn ($x) => $x->where('nombre', 'ILIKE', $t)
+                ->orWhere('nit', 'ILIKE', $t)
+                ->orWhere('responsable_ci', 'ILIKE', $t)
+                ->orWhere('responsable_nombre', 'ILIKE', $t))
+            ->orderBy('nombre')
+            ->limit(10)
+            ->get();
+
+        return AsociacionResource::collection($asociaciones)->response();
+    }
+
+    /**
      * [Fase 3] Alumnos ACTIVOS de una asociacion, pa' el multi-select de
      * ventanilla. Va bajo role:admin_parametricas|admin_reservas (mismo grupo
      * que porResponsable), no abierto a cualquier funcionario: son datos de

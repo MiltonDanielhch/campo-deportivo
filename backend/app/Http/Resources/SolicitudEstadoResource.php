@@ -7,7 +7,11 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Estado público de una solicitud de reserva (HU-D7).
- * NO expone: nombre_pagador, telefono_pagador (son datos internos o del solicitante, no públicos).
+ * NO expone: telefono_pagador (dato interno del solicitante, no público).
+ *
+ * nombre_pagador y ci_nit_pagador se incluyen SOLO cuando la solicitud está
+ * 'confirmada': el comprobante de reserva los muestra y quien posee el código
+ * de seguimiento es el propio solicitante. En 'pendiente' se siguen omitiendo.
  *
  * datos_cobro_pendiente solo viaja mientras el estado es 'pendiente':
  * permite reabrir el link de pago y ver el mismo QR/código.
@@ -35,6 +39,17 @@ class SolicitudEstadoResource extends JsonResource
                 fn () => (float) $this->monto_confirmado,
             ),
             'expira_en' => $this->expira_en?->toIso8601String(),
+
+            // Datos del pagador que el comprobante (estado 'confirmada') muestra.
+            // Solo se exponen una vez confirmada: antes son datos internos.
+            'nombre_pagador' => $this->when(
+                $this->estado->value === 'confirmada',
+                fn () => $this->nombre_pagador,
+            ),
+            'ci_nit_pagador' => $this->when(
+                $this->estado->value === 'confirmada',
+                fn () => $this->ci_nit_pagador,
+            ),
 
             // SIREB v1: Construimos el objeto de cobro solo si está pendiente Y hay referencia_recaudaciones
             'datos_cobro_pendiente' => $this->when(

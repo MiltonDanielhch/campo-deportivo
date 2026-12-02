@@ -56,6 +56,20 @@ export const asociacionesService = {
   },
 
   /**
+   * Buscador de asociado pa' el autocompletado del pagador en ventanilla
+   * (por CI o nombre del responsable, o nombre/NIT de la asociación). El
+   * backend responde [] si la consulta tiene menos de 3 caracteres. Incluye
+   * inactivas/sin convenio para que el operador vea su estado.
+   */
+  buscar: async (q: string): Promise<Asociacion[]> => {
+    const raw = await apiClient.get('/v1/admin/asociaciones/buscar', {
+      params: { q },
+    });
+
+    return unwrap<{ data: Asociacion[] }>(raw).data;
+  },
+
+  /**
    * [Fase 3] Alumnos ACTIVOS de una asociacion, pa' el multi-select de
    * ventanilla. Mismo unwrap que porResponsable (maneja apiClient crudo o
    * ya desenvuelto). Endpoint admin (role:admin_*), no publico: son datos de

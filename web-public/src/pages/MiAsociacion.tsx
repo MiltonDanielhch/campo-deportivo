@@ -22,7 +22,7 @@ export default function MiAsociacion() {
 
   const esAsociacion = !!ciudadano?.es_asociacion;
 
-useEffect(() => {
+  useEffect(() => {
     if (!esAsociacion) {
       setAlumnos([]);
       setError(null);
@@ -197,21 +197,50 @@ useEffect(() => {
             ) : (
               <ul className="divide-y divide-border">
                 {alumnos.map((al) => (
-                  <li key={al.id} className="flex items-center justify-between gap-3 py-2">
+                  <li
+                    key={al.id}
+                    className={`flex items-center justify-between gap-3 py-2.5 px-2.5 transition-colors ${
+                      al.activo
+                        ? ''
+                        : 'bg-amber-50/50 dark:bg-amber-950/15'
+                    }`}
+                  >
                     <div className="min-w-0">
-                      <p
-                        className={`truncate text-sm font-medium ${
-                          al.activo ? '' : 'text-muted-foreground line-through'
-                        }`}
-                      >
-                        {al.nombre_completo}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p
+                          className={`truncate text-sm font-medium ${
+                            al.activo
+                              ? 'text-foreground'
+                              : 'text-muted-foreground line-through'
+                          }`}
+                        >
+                          {al.nombre_completo}
+                        </p>
+                        {al.activo ? (
+                          <span className="inline-flex shrink-0 items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                            Activo
+                          </span>
+                        ) : (
+                          <span className="inline-flex shrink-0 items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                            Inactivo
+                          </span>
+                        )}
+                      </div>
                       <p className="truncate text-xs text-muted-foreground">
                         CI {al.ci}
                         {al.fecha_nacimiento ? ` · nace ${al.fecha_nacimiento}` : ''}
                       </p>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => alternar(al)}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => alternar(al)}
+                      className={
+                        al.activo
+                          ? 'shrink-0 border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:border-rose-900/60 dark:text-rose-300 dark:hover:bg-rose-950/40'
+                          : 'shrink-0 border-teal-600 bg-teal-50/70 font-medium text-teal-800 hover:bg-teal-100 hover:text-teal-900 dark:border-teal-700 dark:bg-teal-950/40 dark:text-teal-200 dark:hover:bg-teal-900/50'
+                      }
+                    >
                       {al.activo ? 'Desactivar' : 'Reactivar'}
                     </Button>
                   </li>
