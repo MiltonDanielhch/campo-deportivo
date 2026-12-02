@@ -135,7 +135,18 @@ return [
             'path' => storage_path('logs/laravel.log'),
         ],
         
+        // Un fallo al ESCRIBIR este log (p.ej. storage/logs sin permisos o
+        // inexistente) NO puede tumbar la request: el driver 'single' lanza
+        // UnexpectedValueException al abrir el stream, y eso rompía endpoints
+        // públicos como GET /public/campos. 'stack' + 'ignore_exceptions' lo
+        // envuelve en WhatFailureGroupHandler y traga cualquier excepción.
         'sireb' => [
+            'driver' => 'stack',
+            'channels' => ['sireb_file'],
+            'ignore_exceptions' => true,
+        ],
+
+        'sireb_file' => [
             'driver' => 'single',
             'path' => storage_path('logs/sireb.log'),
             'level' => 'info',

@@ -6,6 +6,9 @@ echo "🚀 Iniciando backend Laravel..."
 # Crear directorios necesarios si no existen
 mkdir -p /var/www/html/storage/framework/{cache,sessions,views}
 mkdir -p /var/www/html/storage/app/public
+# storage/logs no entra en la imagen (.dockerignore: storage/logs/*) y sin este
+# mkdir el canal de log 'sireb' no puede abrir su archivo en runtime.
+mkdir -p /var/www/html/storage/logs
 mkdir -p /var/www/html/bootstrap/cache
 
 # Limpiar caché de packages (fix para Pail y otros dev-packages)
