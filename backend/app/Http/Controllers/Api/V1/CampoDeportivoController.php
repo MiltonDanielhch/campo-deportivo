@@ -14,9 +14,18 @@ use Illuminate\Validation\Rule;
 
 class CampoDeportivoController extends Controller
 {
-    /** Disco y carpeta donde se guardan las fotos de los campos. */
-    private const DISCO_IMAGENES = 'public';
+    /** Carpeta donde se guardan las fotos de los campos (dentro del disco). */
     private const CARPETA_IMAGENES = 'campos';
+
+    /**
+     * Disco de escritura de imágenes: 'public' (local) o 's3' (Spaces).
+     * Configurable por env CAMPOS_IMAGENES_DISK — mismo esquema que
+     * MEDIA_DISK de pagina-filament. La lectura es híbrida (ver modelo).
+     */
+    private function discoImagenes(): string
+    {
+        return (string) config('filesystems.imagenes_campo_disk', 'public');
+    }
 
     public function __construct(
         private CampoDeportivoService $service
@@ -142,7 +151,7 @@ class CampoDeportivoController extends Controller
             // store() devuelve el path relativo dentro del disco (ej: "campos/ThHm...jpg")
             $path = $request->file('imagen')->store(
                 self::CARPETA_IMAGENES,
-                self::DISCO_IMAGENES
+                $this->discoImagenes()
             );
 
             $campo->update(['imagen_url' => $path]);
@@ -160,7 +169,9 @@ class CampoDeportivoController extends Controller
 
     /**
      * Elimina el archivo físico de la foto actual (si existe).
-     * Como ahora guardamos solo el path, ya no hace falta parse_url.
+     * Como guardamos solo el path, el archivo puede vivir en el disco
+     * configurado (s3) o en 'public' (fotos viejas de antes del cambio).
+     * Se intenta borrar en ambos para no dejar huérfanos.
      */
     private function borrarImagenActual(CampoDeportivo $campo): void
     {
@@ -170,8 +181,18 @@ class CampoDeportivoController extends Controller
 
         $path = $campo->getRawOriginal('imagen_url');
 
-        if ($path && Storage::disk(self::DISCO_IMAGENES)->exists($path)) {
-            Storage::disk(self::DISCO_IMAGENES)->delete($path);
+        if (! $path) {
+            return;
+        }
+
+        foreach (array_unique([$this->discoImagenes(), 'public', 's3']) as $disco) {
+            try {
+                if (Storage::disk($disco)->exists($path)) {
+                    Storage::disk($disco)->delete($path);
+                }
+            } catch (\Throwable) {
+                // Disco no configurado (p. ej. s3 sin credenciales en local): seguir.
+            }
         }
     }
 }

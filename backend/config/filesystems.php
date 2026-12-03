@@ -56,11 +56,28 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'root' => env('AWS_ROOT'),
+            'visibility' => 'public',
             'throw' => false,
             'report' => false,
         ],
 
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Disco de imágenes de campos
+    |--------------------------------------------------------------------------
+    |
+    | A dónde suben las fotos de campos (upload en CampoDeportivoController).
+    | 'public' = storage local (default, dev sin S3). 's3' = Spaces/S3, mismo
+    | esquema que pagina-filament (AWS_* + AWS_ROOT). Las URLs se resuelven
+    | híbrido en el accessor de CampoDeportivo, así las fotos viejas locales
+    | siguen funcionando sin migrar datos.
+    |
+    */
+
+    'imagenes_campo_disk' => env('CAMPOS_IMAGENES_DISK', 'public'),
 
     /*
     |--------------------------------------------------------------------------

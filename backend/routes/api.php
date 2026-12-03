@@ -56,6 +56,11 @@ Route::post('/v1/webhooks/recaudaciones', [WebhookRecaudacionesController::class
 // Los archivos de /storage los sirve el web server sin cabeceras CORS,
 // lo que rompe Image.network en Flutter Web. Esta ruta los sirve vía
 // Laravel para que el middleware CORS aplique. Uso: /api/v1/public/storage/campos/x.jpg
+//
+// Ahora también proxy a S3 cuando la imagen está allí: si el archivo no
+// existe en local, intenta devolver la URL de S3 (stream o redirect)
+// según configuración. Así las fotos migradas a S3 siguen cargando sin
+// re-subir datos.
 Route::get('/v1/public/storage/{path}', function (string $path) {
     // Bloquear path traversal (../)
     if (str_contains($path, '..')) {
@@ -65,11 +70,25 @@ Route::get('/v1/public/storage/{path}', function (string $path) {
     $base = realpath(storage_path('app/public'));
     $fullPath = realpath(storage_path('app/public/'.$path));
 
-    if (! $base || ! $fullPath || ! str_starts_with($fullPath, $base.DIRECTORY_SEPARATOR)) {
-        abort(404);
+    // Intento 1: archivo local (fotos viejas)
+    if ($base && $fullPath && str_starts_with($fullPath, $base.DIRECTORY_SEPARATOR)) {
+        return response()->file($fullPath);
     }
 
-    return response()->file($fullPath);
+    // Intento 2: archivo en S3 (fotos nuevas o migradas)
+    $discoS3 = config('filesystems.imagenes_campo_disk') === 's3' && env('AWS_ACCESS_KEY_ID');
+    if ($discoS3) {
+        try {
+            if (Storage::disk('s3')->exists($path)) {
+                // Devolver stream desde S3
+                return Storage::disk('s3')->response($path);
+            }
+        } catch (\Throwable) {
+            // S3 no disponible: no hacer nada, seguir a 404
+        }
+    }
+
+    abort(404);
 })->where('path', '.+');
 
 // Consulta ciudadana (Épica C, HU-C1): sin autenticación

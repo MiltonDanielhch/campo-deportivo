@@ -42,11 +42,35 @@ class CampoDeportivo extends Model
     /**
      * La URL pública de la foto se calcula en runtime desde el path guardado.
      * Así cambiar el driver del disco (local → s3 → gcs) no requiere migrar la BD.
+     *
+     * Lectura híbrida: intenta S3 primero (config como en pagina-filament),
+     * fallback a 'public' (fotos viejas). Así las fotos existentes siguen
+     * funcionando sin re-subir.
      */
     protected function imagenUrl(): Attribute
     {
         return Attribute::make(
-            get: fn (?string $value) => $value ? Storage::disk('public')->url($value) : null,
+            get: function (?string $value) {
+                if (! $value) {
+                    return null;
+                }
+
+                $discoLectura = (string) config('filesystems.imagenes_campo_disk', 'public');
+
+                // Si está configurado en S3, intentamos ahí primero
+                if ($discoLectura === 's3' && env('AWS_ACCESS_KEY_ID')) {
+                    try {
+                        if (Storage::disk('s3')->exists($value)) {
+                            return Storage::disk('s3')->url($value);
+                        }
+                    } catch (\Throwable) {
+                        // S3 no disponible: fallback a local
+                    }
+                }
+
+                // Fallback a disco 'public' (fotos viejas o config local)
+                return Storage::disk('public')->url($value);
+            },
         );
     }
 
