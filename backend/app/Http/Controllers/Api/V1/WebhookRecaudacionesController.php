@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Integrations\Recaudaciones\RecaudacionesApiClientInterface;
 use App\Models\PiscinaReserva;
 use App\Models\SolicitudReserva;
+use App\Services\AuditoriaService;
 use App\Services\ConfirmacionCobroService;
 use App\Services\Piscina\PiscinaConfirmacionCobroService;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +29,7 @@ class WebhookRecaudacionesController extends Controller
         private RecaudacionesApiClientInterface $client,
         private ConfirmacionCobroService $confirmacion,
         private PiscinaConfirmacionCobroService $confirmacionPiscina,
+        private AuditoriaService $auditoria,
     ) {
     }
 
@@ -35,6 +37,18 @@ class WebhookRecaudacionesController extends Controller
     {
         // 1. Verificar que la llamada realmente viene del Core
         if (! $this->client->verificarFirma($request)) {
+            $this->auditoria->registrarSireb(
+                tabla: 'solicitudes_reserva',
+                registroId: 'webhook_firma',
+                accion: 'webhook_firma_invalida',
+                datosAnteriores: null,
+                datosNuevos: [
+                    'ip' => $request->ip(),
+                    'path' => $request->path(),
+                ],
+                nivel: 'warning',
+            );
+
             return response()->json(['message' => 'Firma inválida'], 401);
         }
 
@@ -67,7 +81,22 @@ class WebhookRecaudacionesController extends Controller
         }
 
         // 5. Si no existe: 200 igual (para que el Core no reintente
-        //    indefinidamente) pero con log de advertencia
+        //    indefinidamente) pero con log de advertencia y auditoría
+        $referenciaId = $payload->referenciaRecaudaciones ?? $payload->referenciaExterna ?? 'sin_referencia';
+
+        $this->auditoria->registrarSireb(
+            tabla: 'solicitudes_reserva',
+            registroId: (string) $referenciaId,
+            accion: 'webhook_referencia_no_encontrada',
+            datosAnteriores: null,
+            datosNuevos: [
+                'referencia_recaudaciones' => $payload->referenciaRecaudaciones,
+                'referencia_externa' => $payload->referenciaExterna,
+                'monto_confirmado' => $payload->montoConfirmado,
+            ],
+            nivel: 'warning',
+        );
+
         Log::warning('Webhook Recaudaciones: solicitud/reserva no encontrada', [
             'referencia_recaudaciones' => $payload->referenciaRecaudaciones,
             'referencia_externa' => $payload->referenciaExterna,

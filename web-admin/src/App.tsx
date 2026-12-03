@@ -16,6 +16,7 @@ import DashboardReportes from '@/pages/reportes/Dashboard';
 import ClientesFrecuentes from '@/pages/reportes/ClientesFrecuentes';
 import TurnosPiscina from '@/pages/piscina/Turnos';
 import Asociaciones from '@/pages/parametricas/Asociaciones';
+import AuditoriaPage from '@/pages/auditoria';
 
 function App() {
   return (
@@ -59,6 +60,9 @@ function App() {
             <Route path="reservas" element={<Reservas />} />
 
             <Route path="asignaciones" element={<Asignaciones />} />
+
+            {/* Auditoría */}
+            <Route path="auditoria" element={<AuditoriaPage />} />
           </Route>
 
           {/* Catch-all: cualquier otra ruta redirige al panel */}

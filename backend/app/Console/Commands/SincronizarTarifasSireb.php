@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Enums\TipoTarifaSireb;
+use App\Models\ArancelVariante;
 use App\Models\CampoDeportivo;
 use App\Models\TarifaCampo;
 use App\Models\TipoCampo;
@@ -11,10 +12,9 @@ use App\Services\CatalogoSirebService;
 use App\Services\Sireb\ClasificacionTarifa;
 use App\Services\Sireb\ClasificadorTarifaSireb;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use App\Models\ArancelVariante;
-use Illuminate\Support\Collection;
 
 class SincronizarTarifasSireb extends Command
 {
@@ -24,8 +24,6 @@ class SincronizarTarifasSireb extends Command
     public function handle(CatalogoSirebService $catalogoSireb, ClasificadorTarifaSireb $clasificador): int
     {
         try {
-            // Usa el service (que pagina) en lugar de listarCatalogo() directo,
-            // así no se pierden servicios que vivan en páginas > 1.
             $catalogo = $catalogoSireb->refrescarCatalogo();
         } catch (\Throwable $e) {
             $this->error('No se pudo obtener el catálogo de SIREB: '.$e->getMessage());
@@ -38,14 +36,6 @@ class SincronizarTarifasSireb extends Command
 
         $this->sincronizarVariantes($serviciosPorCodigo, $clasificador, $dryRun);
 
-        // ─── Pre-paso: auto-crear campo_deportivo para servicios SIREB nuevos ───
-        // Cualquier servicio SIREB con tarifario=liquidable + estado=activo
-        // que aún no tenga campo local, se materializa como campo_deportivo
-        // en estado "pendiente" (modalidad sin_reserva_online) para que:
-        //   1) El operador lo vea aparecer en "Campos locales" sin acción manual.
-        //   2) "Sincronizar tarifas" ya pueda espejar sus precios en este mismo
-        //      pase (no quedan en limbo hasta que alguien pulse "Crear campo").
-        // El operador completa luego nombre, dirección, coordenadas, tipo_campo.
         $autoCreados = [];
         if (! $dryRun) {
             $campos = $this->asegurarCamposLocales($serviciosPorId, $autoCreados);
@@ -60,7 +50,6 @@ class SincronizarTarifasSireb extends Command
                 $filas[] = [$campo->codigo, '—', '—', '—', '—', 'Servicio no encontrado'];
                 continue;
             }
-            // Saltar servicios SIREB inactivos: no se espeja su tarifa.
             if (($servicio['estado'] ?? null) !== 'activo') {
                 continue;
             }
@@ -116,30 +105,15 @@ class SincronizarTarifasSireb extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * Para cada servicio SIREB activo con tarifario=liquidable que aún no
-     * tiene campo_deportivo local, crea uno para que el siguiente paso
-     * (espejado de tarifas) ya tenga dónde escribir.
-     *
-     * El campo nace con estado 'activo' (operativo: aparece en Campos locales
-     * y puede espejarse) y modalidad_reserva='sin_reserva_online', que es la
-     * barrera real de no-reserva-al-público (no el estado). La dirección queda
-     * 'Pendiente de completar por el operador' hasta que el operador la revise
-     * desde la UI de Campos locales.
-     */
-    private function asegurarCamposLocales(\Illuminate\Support\Collection $serviciosPorId, array &$autoCreados): \Illuminate\Database\Eloquent\Collection
+    private function asegurarCamposLocales(Collection $serviciosPorId, array &$autoCreados): \Illuminate\Database\Eloquent\Collection
     {
         $existentesIds = CampoDeportivo::whereNotNull('servicio_sireb_id')
             ->pluck('servicio_sireb_id')
             ->all();
         $existentesSet = array_flip($existentesIds);
 
-        // tipo_campo por defecto: el primero que exista. Como el operador
-        // tendrá que revisarlo, el valor inicial es solo para satisfacer
-        // la FK (la columna es NOT NULL y restrictOnDelete).
         $tipoCampoDefault = TipoCampo::orderBy('nombre')->value('id');
 
-        $nuevos = [];
         foreach ($serviciosPorId as $servicio) {
             $id = $servicio['id'] ?? null;
             $codigo = $servicio['codigo'] ?? null;
@@ -154,7 +128,6 @@ class SincronizarTarifasSireb extends Command
                 continue;
             }
 
-            // Solo auto-crear para servicios que SIREB marca como cobrables.
             if (($servicio['estado'] ?? null) !== 'activo') {
                 continue;
             }
@@ -164,7 +137,7 @@ class SincronizarTarifasSireb extends Command
 
             $campo = CampoDeportivo::create([
                 'tipo_campo_id' => $tipoCampoDefault,
-                'codigo' => 'SIR-'.substr($codigo, 0, 25), // VARCHAR(30), único
+                'codigo' => 'SIR-'.substr($codigo, 0, 25),
                 'nombre' => substr($nombre, 0, 150),
                 'direccion' => 'Pendiente de completar por el operador',
                 'latitud' => 0,
@@ -185,15 +158,11 @@ class SincronizarTarifasSireb extends Command
             );
 
             $autoCreados[] = ['codigo' => $campo->codigo, 'nombre' => $campo->nombre];
-            $nuevos[] = $campo;
         }
 
-        // Devolver la colección COMPLETA (auto-creados + existentes) para que
-        // el bucle de espejado de tarifas procese los nuevos sin recargar.
-        $existentes = CampoDeportivo::whereNotNull('servicio_sireb_id')
+        return CampoDeportivo::whereNotNull('servicio_sireb_id')
             ->where('estado', 'activo')
             ->get();
-        return $existentes;
     }
 
     private function cerrarTarifasObsoletas(
@@ -218,6 +187,16 @@ class SincronizarTarifasSireb extends Command
             ->values()
             ->all();
 
+        if (empty($activasIds)) {
+            TarifaCampo::query()
+                ->where('campo_id', $campo->id)
+                ->where('servicio_sireb_id', $servicioSirebId)
+                ->whereNull('vigente_hasta')
+                ->update(['vigente_hasta' => now()]);
+
+            return;
+        }
+
         $idsValidosParaGrilla = collect($tarifasSirebActivas)
             ->filter(function (array $t) use ($clasificador, $activasIds, $tarifasSirebActivas): bool {
                 if (! isset($t['id']) || ! in_array((string) $t['id'], $activasIds, true)) {
@@ -232,16 +211,16 @@ class SincronizarTarifasSireb extends Command
             ->values()
             ->all();
 
-        $query = TarifaCampo::query()
-            ->where('campo_id', $campo->id)
-            ->where('servicio_sireb_id', $servicioSirebId)
-            ->whereNull('vigente_hasta');
-
-        if (! empty($idsValidosParaGrilla)) {
-            $query->whereNotIn('tarifa_sireb_id', $idsValidosParaGrilla);
+        if (empty($idsValidosParaGrilla)) {
+            return;
         }
 
-        $query->update(['vigente_hasta' => now()]);
+        TarifaCampo::query()
+            ->where('campo_id', $campo->id)
+            ->where('servicio_sireb_id', $servicioSirebId)
+            ->whereNull('vigente_hasta')
+            ->whereNotIn('tarifa_sireb_id', $idsValidosParaGrilla)
+            ->update(['vigente_hasta' => now()]);
     }
 
     private function espejar(CampoDeportivo $campo, array $servicio, array $tarifaSireb, ClasificacionTarifa $clas, float $precio, ?TarifaCampo $anterior): TarifaCampo
@@ -300,12 +279,6 @@ class SincronizarTarifasSireb extends Command
         });
     }
 
-    /**
-     * Sincroniza arancel_variantes con el catálogo SIREB y espeja sus tarifas.
-     *
-     * Esto permite que un mismo campo físico tenga varias variantes arancelarias
-     * sin crear un campo_deportivo distinto por cada servicio SIREB.
-     */
     private function sincronizarVariantes(
         Collection $serviciosPorCodigo,
         ClasificadorTarifaSireb $clasificador,
@@ -404,11 +377,6 @@ class SincronizarTarifasSireb extends Command
         }
     }
 
-    /**
-     * Si SIREB antes auto-creó campos SIR-* para servicios que ahora son
-     * variantes de un campo físico, esos campos quedan inactivos y sin vínculo
-     * para evitar doble reserva del mismo espacio.
-     */
     private function desactivarCamposDuplicadosDeVariantes(array $servicioIds): void
     {
         if (empty($servicioIds)) {

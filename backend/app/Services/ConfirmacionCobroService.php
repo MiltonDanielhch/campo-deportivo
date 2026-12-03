@@ -3,12 +3,12 @@
 namespace App\Services;
 
 use App\Enums\EstadoSolicitudReserva;
+use App\Events\SolicitudConfirmada;
 use App\Models\Reserva;
 use App\Models\SolicitudReserva;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use App\Events\SolicitudConfirmada;
 
 /**
  * Servicio compartido de confirmación de cobro.
@@ -39,23 +39,19 @@ class ConfirmacionCobroService
         // Detectar discrepancia de monto (no bloquea, solo audita)
         if ($montoConfirmado !== null && abs($montoConfirmado - (float) $solicitud->monto_total) > 0.01) {
             AuditoriaService::registrar(
-                'solicitudes_reserva',
-                $solicitud->id,
-                'discrepancia_monto_confirmado',
-                null,
-                ['monto_total' => $solicitud->monto_total],
-                ['monto_confirmado' => $montoConfirmado]
+                tabla: 'solicitudes_reserva',
+                registroId: $solicitud->id,
+                accion: 'discrepancia_monto_confirmado',
+                usuarioId: null,
+                datosAnteriores: ['monto_total' => $solicitud->monto_total],
+                datosNuevos: ['monto_confirmado' => $montoConfirmado],
+                origen: 'sireb',
+                nivel: 'warning',
+                actorTipo: 'webhook_sireb',
+                actorNombre: 'SIREB / Recaudaciones',
             );
         }
 
-        // [Gap2-fix] El catch 23505 envuelve SOLO el DB::transaction. Antes
-        // envolvía también el event(), así que una QueryException 23505 que
-        // viniera del LISTENER se tragaba como si fuera idempotencia de
-        // Reserva::create (sub-bug 1): la tx ya commiteó, la solicitud quedó
-        // confirmada y el efecto del listener se perdió en silencio. Con el
-        // catch angostado, 23505 de Reserva::create sigue siendo idempotencia
-        // (retry del webhook sobre una confirmación previa), y cualquier error
-        // del listener cae en el try best-effort de abajo, no acá.
         try {
             DB::transaction(function () use ($solicitud, $montoConfirmado) {
                 $solicitud->update([
@@ -76,6 +72,23 @@ class ConfirmacionCobroService
                         'confirmado_en' => now(),
                     ]);
                 }
+
+                AuditoriaService::registrar(
+                    tabla: 'solicitudes_reserva',
+                    registroId: $solicitud->id,
+                    accion: 'solicitud_confirmada_cobro',
+                    usuarioId: null,
+                    datosAnteriores: ['estado' => EstadoSolicitudReserva::Pendiente->value],
+                    datosNuevos: [
+                        'estado' => EstadoSolicitudReserva::Confirmada->value,
+                        'monto_confirmado' => $montoConfirmado,
+                        'reservas_generadas' => $solicitud->detalles->count(),
+                    ],
+                    origen: 'sireb',
+                    nivel: 'info',
+                    actorTipo: 'webhook_sireb',
+                    actorNombre: 'SIREB / Recaudaciones',
+                );
             });
         } catch (QueryException $e) {
             // 23505 = unique_violation: ya se procesó (idempotencia por restricción de BD)
@@ -85,19 +98,6 @@ class ConfirmacionCobroService
             throw $e;
         }
 
-        // [Gap2-fix] El evento de confirmación es BEST-EFFORT (docblock:
-        // "Preparación para Módulo 10 — notificaciones email/SMS"). Va FUERA
-        // del catch 23505 y en su propio try que LOGGEA y NO propaga. Esto
-        // cierra el sub-bug 2 (lost-update en retry): si el listener lanza,
-        // antes propagaba -> webhook 500 -> Core reintenta -> confirmar()
-        // early-returna por estado===Confirmada -> el evento NUNCA se
-        // re-disparaba. Ahora el fallo se registra y la confirmación (ya
-        // commiteada) queda intacta; el webhook devuelve 200 y no hay retry
-        // que perder el efecto. Una notificación perdida se reconcilia por
-        // log, no revirtiendo una reserva pagada. Si el Módulo 10 pusiera un
-        // listener CRÍTICO (no notificación), este try best-effort sería
-        // incorrecto y habría que garantizar re-disparo (marker/migration) —
-        // el grep de SolicitudConfirmada en app/ es lo que descarta ese caso.
         try {
             event(new SolicitudConfirmada($solicitud));
         } catch (\Throwable $e) {
@@ -122,12 +122,16 @@ class ConfirmacionCobroService
         ?float $montoConfirmado
     ): void {
         AuditoriaService::registrar(
-            'solicitudes_reserva',
-            $solicitud->id,
-            'confirmacion_tardia_no_conciliada',
-            null,
-            ['estado' => $solicitud->estado->value],
-            ['monto_confirmado' => $montoConfirmado]
+            tabla: 'solicitudes_reserva',
+            registroId: $solicitud->id,
+            accion: 'confirmacion_tardia_no_conciliada',
+            usuarioId: null,
+            datosAnteriores: ['estado' => $solicitud->estado->value],
+            datosNuevos: ['monto_confirmado' => $montoConfirmado],
+            origen: 'sireb',
+            nivel: 'warning',
+            actorTipo: 'webhook_sireb',
+            actorNombre: 'SIREB / Recaudaciones',
         );
     }
 

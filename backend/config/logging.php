@@ -1,5 +1,6 @@
 <?php
 
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -134,7 +135,7 @@ return [
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
         ],
-        
+
         // Un fallo al ESCRIBIR este log (p.ej. storage/logs sin permisos o
         // inexistente) NO puede tumbar la request: el driver 'single' lanza
         // UnexpectedValueException al abrir el stream, y eso rompía endpoints
@@ -149,8 +150,37 @@ return [
         'sireb_file' => [
             'driver' => 'single',
             'path' => storage_path('logs/sireb.log'),
-            'level' => 'info',
+            'level' => env('LOG_SIREB_LEVEL', 'info'),
             'replace_placeholders' => true,
+            'formatter' => JsonFormatter::class,
+        ],
+
+        'ibare' => [
+            'driver' => 'stack',
+            'channels' => ['ibare_file'],
+            'ignore_exceptions' => true,
+        ],
+
+        'ibare_file' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/ibare.log'),
+            'level' => env('LOG_IBARE_LEVEL', 'info'),
+            'replace_placeholders' => true,
+            'formatter' => JsonFormatter::class,
+        ],
+
+        'pagos' => [
+            'driver' => 'stack',
+            'channels' => ['pagos_file'],
+            'ignore_exceptions' => true,
+        ],
+
+        'pagos_file' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/pagos.log'),
+            'level' => env('LOG_PAGOS_LEVEL', 'info'),
+            'replace_placeholders' => true,
+            'formatter' => JsonFormatter::class,
         ],
 
     ],

@@ -2,15 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Str;
-
 use App\Models\Funcionario;
 use App\Services\AuditoriaService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -41,7 +40,7 @@ class AuthController extends Controller
         if ($request->filled('error')) {
             $error = $request->input('error');
             $description = $request->input('error_description', '');
-            Log::warning("Ibare devolvió error en callback", [
+            Log::warning('Ibare devolvió error en callback', [
                 'error' => $error,
                 'description' => $description,
                 'hint' => $request->input('hint'),
@@ -54,7 +53,7 @@ class AuthController extends Controller
             Log::warning('State no coincide o code ausente', [
                 'request_state' => $request->state,
                 'session_state' => Session::get('oauth_state'),
-                'has_code' => !empty($request->code),
+                'has_code' => ! empty($request->code),
             ]);
 
             return redirect(config('services.ibare.spa_url').'/?auth_error=state');
@@ -82,6 +81,18 @@ class AuthController extends Controller
                 'status' => $response->status(),
                 'body' => $response->json(),
             ]);
+
+            AuditoriaService::registrarIbare(
+                registroId: 'oauth_callback',
+                accion: 'oauth_ibare_canje_fallido',
+                datosAnteriores: null,
+                datosNuevos: [
+                    'status' => $response->status(),
+                    'ip' => $request->ip(),
+                ],
+                nivel: 'error',
+            );
+
             return redirect(config('services.ibare.spa_url').'/?auth_error=canje');
         }
 
@@ -123,7 +134,7 @@ class AuthController extends Controller
 
     public function logout()
     {
-        Session::forget(['access_token', 'refresh_token', 'token_expires_at', 'local_auth_funcionario_id', 'local_auth_expira_en',]);
+        Session::forget(['access_token', 'refresh_token', 'token_expires_at', 'local_auth_funcionario_id', 'local_auth_expira_en']);
 
         return response()->json(['message' => 'Sesion cerrada']);
     }
@@ -170,6 +181,10 @@ class AuthController extends Controller
                         'motivo' => $motivo,
                         'ip' => $request->ip(),
                     ],
+                    origen: 'web_admin',
+                    nivel: 'warning',
+                    actorTipo: 'funcionario',
+                    actorNombre: $funcionario->nombre_completo,
                 );
             }
 
@@ -198,6 +213,10 @@ class AuthController extends Controller
                 'user_agent' => $request->userAgent(),
                 'ttl_min' => 15,
             ],
+            origen: 'web_admin',
+            nivel: 'info',
+            actorTipo: 'funcionario',
+            actorNombre: $funcionario->nombre_completo,
         );
 
         return response()->json([

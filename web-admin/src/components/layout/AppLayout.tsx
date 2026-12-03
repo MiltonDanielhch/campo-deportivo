@@ -1,6 +1,9 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { AppSidebar } from '@/components/app-sidebar';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { useAuth } from '@/context/AuthContext';
+import { configDeRol } from '@/lib/roles';
 import { useBreadcrumbContext } from '@/context/BreadcrumbContext';
 import {
   Breadcrumb,
@@ -25,6 +28,7 @@ const RUTA_LABELS: Record<string, string> = {
   '/panel/reservas': 'Reservas',
   '/panel/funcionarios': 'Funcionarios',
   '/panel/asignaciones': 'Asignaciones',
+  '/panel/auditoria': 'Auditoría',
 };
 
 function buildBreadcrumbs(pathname: string, overrides: Record<string, string>) {
@@ -53,13 +57,23 @@ function buildBreadcrumbs(pathname: string, overrides: Record<string, string>) {
 function BreadcrumbBar() {
   const location = useLocation();
   const { overrides } = useBreadcrumbContext();
+  const { funcionario } = useAuth();
   const crumbs = buildBreadcrumbs(location.pathname, overrides);
+
+  const initials = (funcionario?.nombre_completo ?? 'U')
+    .split(' ')
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  const rolInfo = configDeRol((funcionario as any)?.rol);
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 backdrop-blur-sm px-4 sticky top-0 z-30">
       <SidebarTrigger className="-ml-1" />
       <Separator orientation="vertical" className="mr-2 h-4" />
-      <Breadcrumb className="flex-1">
+      <Breadcrumb className="flex-1 min-w-0">
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink href="/panel">GAD Beni</BreadcrumbLink>
@@ -80,6 +94,25 @@ function BreadcrumbBar() {
           ))}
         </BreadcrumbList>
       </Breadcrumb>
+
+      {funcionario && (
+        <div className="flex items-center gap-2.5 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1">
+          <Avatar className="size-7 rounded-md bg-gradient-to-br from-teal-400 to-emerald-600">
+            <AvatarFallback className="rounded-md bg-transparent text-white font-semibold text-[11px]">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+          <div className="hidden sm:flex flex-col text-left leading-tight">
+            <span className="text-xs font-semibold text-foreground truncate max-w-[160px]">
+              {funcionario.nombre_completo}
+            </span>
+            <span className="text-[11px] text-muted-foreground truncate max-w-[160px]">
+              {rolInfo.label}
+            </span>
+          </div>
+        </div>
+      )}
+
       <ThemeToggle />
     </header>
   );

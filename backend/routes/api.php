@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\V1\Admin\CatalogoArancelarioController;
 use App\Http\Controllers\Api\V1\Admin\ArancelVarianteController;
 use App\Http\Controllers\Api\V1\UbicacionController;
 use App\Http\Controllers\Api\V1\Admin\AsociacionController;
+use App\Http\Controllers\Api\V1\Admin\AuditoriaController as AdminAuditoriaController;
 
 /*
 |--------------------------------------------------------------------------
@@ -243,6 +244,14 @@ Route::prefix('v1/public')->middleware('throttle:60,1')->group(function () {
             Route::get('/clientes-frecuentes', [ReportesController::class, 'clientesFrecuentes']);
         });
     // ─── FIN Fase 6.3 ───
+
+    // ─── Auditoría del sistema ───
+    Route::middleware('role:admin_parametricas|gerencia')
+        ->prefix('v1/admin/auditoria')
+        ->group(function () {
+            Route::get('/', [AdminAuditoriaController::class, 'index']);
+            Route::get('/{id}', [AdminAuditoriaController::class, 'show']);
+        });
 
     // ─── Fase 7.1: Gestión operativa de solicitudes ───
     Route::prefix('v1/admin/solicitudes-reserva')->group(function () {

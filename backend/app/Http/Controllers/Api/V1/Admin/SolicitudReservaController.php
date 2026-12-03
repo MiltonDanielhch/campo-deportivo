@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\DTOs\FranjaSolicitadaDTO;
+use App\DTOs\ServicioAdicionalDTO;
 use App\DTOs\SolicitudFiltrosDTO;
 use App\DTOs\SolicitudReservaDTO;
 use App\Enums\EstadoSolicitudReserva;
@@ -10,13 +11,12 @@ use App\Exceptions\FranjaNoDisponibleException;
 use App\Exceptions\RecaudacionesApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AnularLiquidacionRequest;
+use App\Http\Requests\StoreRegularizacionRequest;
 use App\Http\Requests\StoreSolicitudReservaRequest;
 use App\Http\Resources\AuditoriaResource;
 use App\Http\Resources\SolicitudReservaAdminResource;
 use App\Integrations\Recaudaciones\RecaudacionesApiClientInterface;
 use App\Models\Funcionario;
-use App\DTOs\ServicioAdicionalDTO;
-use App\Http\Requests\StoreRegularizacionRequest;
 use App\Models\SolicitudReserva;
 use App\Services\AuditoriaService;
 use App\Services\SolicitudReservaService;
@@ -27,11 +27,6 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Endpoints administrativos para gestión de solicitudes de reserva e integración SIREB.
- *
- * Fase 7.1:
- * - index() y show() son lectura para admin_parametricas, admin_reservas y funcionario_control.
- * - funcionario_control solo ve sus campos asignados, server-side.
- * - anularLiquidacion() y refrescarSireb() siguen siendo solo para admins.
  */
 class SolicitudReservaController extends Controller
 {
@@ -41,10 +36,6 @@ class SolicitudReservaController extends Controller
         private SolicitudReservaService $solicitudes,
     ) {}
 
-    /**
-     * GET /v1/admin/solicitudes-reserva
-     * Listado admin con filtros, búsqueda, paginación y stats.
-     */
     public function index(Request $request): JsonResponse
     {
         /** @var Funcionario $funcionario */
@@ -77,13 +68,6 @@ class SolicitudReservaController extends Controller
         ]);
     }
 
-    /**
-     * POST /v1/admin/solicitudes-reserva
-     * Creación desde ventanilla: el funcionario genera la reserva y el código
-     * de pago SIREB para un ciudadano que paga en caja. Usa el MISMO motor que
-     * el canal público (disponibilidad, EXCLUDE, precio del espejo) pero sin el
-     * gate anti-hoarding por IP, que es anti-abuso de anónimos, no de oficina.
-     */
     public function store(StoreSolicitudReservaRequest $request): JsonResponse
     {
         /** @var Funcionario $funcionario */
@@ -133,20 +117,23 @@ class SolicitudReservaController extends Controller
             return response()->json(['message' => $e->getMessage()], 409);
         }
 
-        // Leemos el cobro del modelo fresco: no depende de los nombres del DTO.
         $solicitud = SolicitudReserva::findOrFail($resultado->solicitud->id);
         $cobro = $solicitud->datos_cobro_pendiente;
 
         $this->auditoria->registrar(
-            'solicitudes_reserva',
-            $solicitud->id,
-            'solicitud_creada_en_ventanilla',
-            $funcionario->id,
-            ['canal' => 'panel_admin'],
-            [
+            tabla: 'solicitudes_reserva',
+            registroId: $solicitud->id,
+            accion: 'solicitud_creada_en_ventanilla',
+            usuarioId: $funcionario->id,
+            datosAnteriores: ['canal' => 'panel_admin'],
+            datosNuevos: [
                 'codigo_seguimiento' => $solicitud->codigo_seguimiento,
                 'monto_total' => $solicitud->monto_total,
             ],
+            origen: 'web_admin',
+            nivel: 'info',
+            actorTipo: 'funcionario',
+            actorNombre: $funcionario->nombre_completo,
         );
 
         return response()->json([
@@ -160,13 +147,6 @@ class SolicitudReservaController extends Controller
         ], 201);
     }
 
-    /**
-     * POST /v1/admin/solicitudes-reserva/regularizar
-     *
-     * [B77-B] Regulariza un uso que ocurrió pero no se pudo cobrar en el momento
-     * (caída del sistema / SIREB down). Admin-only. Genera el código de pago
-     * reusando el motor de venta, saltando solo los gates de tiempo de VENTA.
-     */
     public function regularizar(StoreRegularizacionRequest $request): JsonResponse
     {
         /** @var Funcionario $funcionario */
@@ -204,7 +184,7 @@ class SolicitudReservaController extends Controller
             franjas: $franjas,
             servicios: $servicios,
             nombrePagador: $v['nombre_pagador'],
-            telefonoPagador: $v['telefono_pagador'] ?? '', // [FIX B77-B] DTO exige string, no null
+            telefonoPagador: $v['telefono_pagador'] ?? '',
             ciNitPagador: $v['ci_nit_pagador'],
             ipCobrador: $request->ip(),
         );
@@ -214,10 +194,6 @@ class SolicitudReservaController extends Controller
         } catch (FranjaNoDisponibleException $e) {
             return response()->json(['message' => $e->getMessage()], 409);
         }
-        // [FIX B77-B] alineado con store(): solo se atrapa FranjaNoDisponible (409).
-        // ValidationException → 422 automático de Laravel. Cualquier otra excepción
-        // (SIREB down, etc.) NO se atrapa: en test muestra el stack real, en prod
-        // Laravel loggea 500. El catch(\Throwable) anterior tapaba el error de verdad.
 
         $solicitud = SolicitudReserva::findOrFail($resultado->solicitud->id);
         $cobro = $solicitud->datos_cobro_pendiente;
@@ -233,10 +209,6 @@ class SolicitudReservaController extends Controller
         ], 201);
     }
 
-    /**
-     * GET /v1/admin/solicitudes-reserva/{id}
-     * Detalle admin con historial de auditoría y estado SIREB opcional.
-     */
     public function show(Request $request, string $id): JsonResponse
     {
         /** @var Funcionario $funcionario */
@@ -279,12 +251,6 @@ class SolicitudReservaController extends Controller
         ]);
     }
 
-    /**
-     * POST /v1/admin/solicitudes-reserva/{id}/anular-liquidacion
-     * Anula la liquidación en SIREB (si es posible) y marca la solicitud como cancelada.
-     *
-     * Regla crítica: si SIREB responde LIQUIDACION_NO_ANULABLE, NO cancelar localmente.
-     */
     public function anularLiquidacion(
         AnularLiquidacionRequest $request,
         string $id
@@ -318,15 +284,19 @@ class SolicitudReservaController extends Controller
             ]);
 
             $this->auditoria->registrar(
-                'solicitudes_reserva',
-                $solicitud->id,
-                'anular_liquidacion_manual',
-                $funcionario?->id,
-                ['motivo' => $motivo],
-                [
+                tabla: 'solicitudes_reserva',
+                registroId: $solicitud->id,
+                accion: 'anular_liquidacion_manual',
+                usuarioId: $funcionario?->id,
+                datosAnteriores: ['motivo' => $motivo],
+                datosNuevos: [
                     'liquidacion_id' => $solicitud->liquidacion_id,
                     'referencia_sireb' => $solicitud->referencia_recaudaciones,
                 ],
+                origen: 'web_admin',
+                nivel: 'warning',
+                actorTipo: 'funcionario',
+                actorNombre: $funcionario?->nombre_completo,
             );
 
             return response()->json([
@@ -336,12 +306,16 @@ class SolicitudReservaController extends Controller
         } catch (RecaudacionesApiException $e) {
             if (str_contains($e->getMessage(), 'LIQUIDACION_NO_ANULABLE')) {
                 $this->auditoria->registrar(
-                    'solicitudes_reserva',
-                    $solicitud->id,
-                    'anulacion_intentada_no_anulable',
-                    $funcionario?->id,
-                    ['motivo' => $motivo],
-                    ['error' => $e->getMessage()],
+                    tabla: 'solicitudes_reserva',
+                    registroId: $solicitud->id,
+                    accion: 'anulacion_intentada_no_anulable',
+                    usuarioId: $funcionario?->id,
+                    datosAnteriores: ['motivo' => $motivo],
+                    datosNuevos: ['error' => $e->getMessage()],
+                    origen: 'web_admin',
+                    nivel: 'warning',
+                    actorTipo: 'funcionario',
+                    actorNombre: $funcionario?->nombre_completo,
                 );
 
                 return response()->json([
@@ -361,10 +335,6 @@ class SolicitudReservaController extends Controller
         }
     }
 
-    /**
-     * GET /v1/admin/solicitudes-reserva/{id}/refrescar-sireb
-     * Consulta el estado actual desde SIREB.
-     */
     public function refrescarSireb(string $id): JsonResponse
     {
         $solicitud = SolicitudReserva::findOrFail($id);
@@ -393,9 +363,6 @@ class SolicitudReservaController extends Controller
         }
     }
 
-    /**
-     * Determina si una liquidación puede anularse según reglas de SIREB v1.
-     */
     private function puedeAnularse(SolicitudReserva $solicitud, ?array $estadoSireb): bool
     {
         if ($solicitud->estado !== EstadoSolicitudReserva::Pendiente) {

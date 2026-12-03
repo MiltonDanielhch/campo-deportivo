@@ -16,8 +16,18 @@ class Auditoria extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'tabla', 'registro_id', 'accion', 'usuario_id',
-        'datos_anteriores', 'datos_nuevos',
+        'tabla',
+        'registro_id',
+        'accion',
+        'origen',
+        'nivel',
+        'usuario_id',
+        'actor_tipo',
+        'actor_nombre',
+        'datos_anteriores',
+        'datos_nuevos',
+        'ip',
+        'request_id',
     ];
 
     protected function casts(): array
