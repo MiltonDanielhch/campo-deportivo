@@ -3,6 +3,8 @@ import type {
   IngresosResponse,
   HorasPicoResponse,
   ClientesFrecuentesResponse,
+  ReporteEconomicoFiltros,
+  ReporteEconomicoResponse,
 } from '@/types/reportes';
 
 export const reportesService = {
@@ -44,6 +46,26 @@ export const reportesService = {
 
     const { data } = await apiClient.get<ClientesFrecuentesResponse>(
       '/v1/reportes/clientes-frecuentes',
+      { params }
+    );
+    return data;
+  },
+
+  /**
+   * GET /api/v1/reportes/economico
+   */
+  async economico(filtros: ReporteEconomicoFiltros): Promise<ReporteEconomicoResponse> {
+    const params: Record<string, string | boolean> = {
+      desde: filtros.desde,
+      hasta: filtros.hasta,
+    };
+    if (filtros.campoId) params.campo_id = filtros.campoId;
+    if (filtros.estado) params.estado = filtros.estado;
+    if (filtros.todosEstados) params.todos_estados = true;
+    if (filtros.buscar?.trim()) params.buscar = filtros.buscar.trim();
+
+    const { data } = await apiClient.get<ReporteEconomicoResponse>(
+      '/v1/reportes/economico',
       { params }
     );
     return data;

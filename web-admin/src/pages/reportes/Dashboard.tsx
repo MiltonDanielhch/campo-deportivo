@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { ReportesNav } from '@/components/reportes/ReportesNav';
 import { reportesService } from '@/services/reportesService';
 import type { IngresoPorCampo, HoraPico } from '@/types/reportes';
 import { haceNDiasISO, hoyISO } from '@/lib/fecha';
@@ -102,11 +103,14 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 p-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">
-          Reportes gerenciales del sistema
-        </p>
+      <div className="space-y-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Reportes</h1>
+          <p className="text-sm text-muted-foreground">
+            Análisis operativo, económico y de clientes del sistema
+          </p>
+        </div>
+        <ReportesNav />
       </div>
 
       {/* Nota de vista operativa */}

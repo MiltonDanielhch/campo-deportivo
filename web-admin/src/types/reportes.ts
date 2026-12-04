@@ -48,3 +48,53 @@ export interface ClientesFrecuentesResponse {
     nota: string;
   };
 }
+
+export interface DepositanteInfo {
+  nombre: string | null;
+  ci_nit: string | null;
+  telefono: string | null;
+}
+
+export interface ItemReporteEconomico {
+  id: string;
+  codigo_seguimiento: string;
+  estado: string;
+  codigo_liquidacion: string | null;
+  referencia_recaudaciones: string | null;
+  servicios_cod: string[];
+  servicios_cod_texto: string;
+  dependencia: string;
+  cantidad_franjas: number;
+  monto_total: number;
+  monto_confirmado: number | null;
+  monto_liquidacion: number;
+  nro_boleta: string | null;
+  registrado_por: string;
+  fecha_deposito: string | null;
+  creado_en: string | null;
+  tipo_pago: string;
+  depositante: DepositanteInfo;
+  ip_cobrador: string | null;
+}
+
+export interface ReporteEconomicoFiltros {
+  desde: string;
+  hasta: string;
+  campoId?: string;
+  estado?: string;
+  todosEstados?: boolean;
+  buscar?: string;
+}
+
+export interface ReporteEconomicoResponse {
+  data: ItemReporteEconomico[];
+  meta: {
+    desde: string;
+    hasta: string;
+    resumen: {
+      cantidad_registros: number;
+      monto_total_liquidado: number;
+    };
+    nota: string;
+  };
+}

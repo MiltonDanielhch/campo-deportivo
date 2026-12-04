@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { ReportesNav } from '@/components/reportes/ReportesNav';
 import { reportesService } from '@/services/reportesService';
 import type { ClienteFrecuente } from '@/types/reportes';
 import { haceNDiasISO, hoyISO } from '@/lib/fecha';
@@ -84,11 +85,14 @@ export default function ClientesFrecuentes() {
 
   return (
     <div className="space-y-6 p-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Clientes Frecuentes</h1>
-        <p className="text-sm text-muted-foreground">
-          Contribuyentes con más reservas en el período
-        </p>
+      <div className="space-y-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Reportes</h1>
+          <p className="text-sm text-muted-foreground">
+            Contribuyentes con más reservas en el período
+          </p>
+        </div>
+        <ReportesNav />
       </div>
 
       {/* Nota de vista operativa */}

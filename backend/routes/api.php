@@ -242,6 +242,7 @@ Route::prefix('v1/public')->middleware('throttle:60,1')->group(function () {
             Route::get('/ingresos', [ReportesController::class, 'ingresos']);
             Route::get('/horas-pico', [ReportesController::class, 'horasPico']);
             Route::get('/clientes-frecuentes', [ReportesController::class, 'clientesFrecuentes']);
+            Route::get('/economico', [ReportesController::class, 'economico']);
         });
     // ─── FIN Fase 6.3 ───
 

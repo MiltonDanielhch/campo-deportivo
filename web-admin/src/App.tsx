@@ -14,6 +14,7 @@ import MisCampos from '@/pages/ocupacion/MisCampos';
 import MapaGlobal from '@/pages/ocupacion/MapaGlobal';
 import DashboardReportes from '@/pages/reportes/Dashboard';
 import ClientesFrecuentes from '@/pages/reportes/ClientesFrecuentes';
+import ReporteEconomico from '@/pages/reportes/Economico';
 import TurnosPiscina from '@/pages/piscina/Turnos';
 import Asociaciones from '@/pages/parametricas/Asociaciones';
 import AuditoriaPage from '@/pages/auditoria';
@@ -45,6 +46,7 @@ function App() {
             {/* Reportes (Módulo 6) */}
             <Route path="reportes" element={<DashboardReportes />} />
             <Route path="reportes/clientes-frecuentes" element={<ClientesFrecuentes />} />
+            <Route path="reportes/economico" element={<ReporteEconomico />} />
 
             {/* Paramétricas (Fase 2.6) */}
             <Route path="parametricas/tipos-campo" element={<TiposCampo />} />

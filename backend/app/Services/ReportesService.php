@@ -149,7 +149,7 @@ class ReportesService
      * Total de clientes únicos confirmados en el rango, independientemente del límite del top.
      *
      * Usa la misma clave normalizada que clientesFrecuentes(). COUNT(DISTINCT ...)
-     * ignifica NULL automáticamente, así que los registros sin CI/NIT ni teléfono
+     * ignora NULL automáticamente, así que los registros sin CI/NIT ni teléfono
      * no entran en el total.
      */
     public function totalClientesUnicos(Carbon $desde, Carbon $hasta): int
@@ -166,5 +166,155 @@ class ReportesService
             ->value('total');
 
         return (int) $total;
+    }
+
+    /**
+     * Reporte económico detallado por solicitud/liquidación confirmada o filtrada.
+     *
+     * @param  array<string, mixed>  $filtros
+     * @return array{items: array<int, array<string, mixed>>, resumen: array<string, mixed>}
+     */
+    public function reporteEconomico(Carbon $desde, Carbon $hasta, array $filtros = []): array
+    {
+        $query = SolicitudReserva::query()
+            ->with([
+                'detalles.campo',
+                'detalles.variante',
+                'detalles.reserva',
+                'servicios.campo',
+                'servicios.variante',
+            ])
+            ->whereBetween('creado_en', [
+                $desde->startOfDay(),
+                $hasta->endOfDay(),
+            ]);
+
+        if (! empty($filtros['estado'])) {
+            $query->where('estado', $filtros['estado']);
+        } else {
+            // Por defecto priorizamos confirmadas como en los reportes gerenciales,
+            // salvo que pidan 'todos' o un estado específico.
+            if (($filtros['incluir_todos_estados'] ?? false) !== true) {
+                $query->where('estado', EstadoSolicitudReserva::Confirmada);
+            }
+        }
+
+        if (! empty($filtros['campo_id'])) {
+            $campoId = $filtros['campo_id'];
+            $query->whereHas('detalles', fn ($q) => $q->where('campo_id', $campoId));
+        }
+
+        if (! empty($filtros['buscar'])) {
+            $termino = '%'.trim((string) $filtros['buscar']).'%';
+            $query->where(function ($q) use ($termino) {
+                $q->where('codigo_seguimiento', 'ILIKE', $termino)
+                    ->orWhere('liquidacion_id', 'ILIKE', $termino)
+                    ->orWhere('referencia_recaudaciones', 'ILIKE', $termino)
+                    ->orWhere('nombre_pagador', 'ILIKE', $termino)
+                    ->orWhere('ci_nit_pagador', 'ILIKE', $termino)
+                    ->orWhere('telefono_pagador', 'ILIKE', $termino);
+            });
+        }
+
+        $solicitudes = $query->orderByDesc('creado_en')->get();
+
+        // Buscar quién registró en panel/ventanilla desde auditoría si aplica
+        $ids = $solicitudes->pluck('id')->all();
+        $registradoresPorSolicitud = [];
+
+        if (! empty($ids)) {
+            $logs = DB::table('auditoria')
+                ->where('tabla', 'solicitudes_reserva')
+                ->whereIn('registro_id', $ids)
+                ->whereIn('accion', ['solicitud_creada_en_ventanilla', 'solicitud_regularizada'])
+                ->orderBy('id')
+                ->get(['registro_id', 'actor_nombre', 'actor_tipo', 'origen']);
+
+            foreach ($logs as $log) {
+                if (! isset($registradoresPorSolicitud[$log->registro_id])) {
+                    $registradoresPorSolicitud[$log->registro_id] = $log->actor_nombre ?: 'Panel Admin';
+                }
+            }
+        }
+
+        $items = $solicitudes->map(function (SolicitudReserva $s) use ($registradoresPorSolicitud) {
+            $codLiquidacion = $s->liquidacion_id
+                ?? $s->referencia_recaudaciones
+                ?? ($s->datos_cobro_pendiente['codigo_publico'] ?? null);
+
+            $codigosServicios = collect();
+            foreach ($s->detalles as $d) {
+                $cod = $d->variante?->servicio_sireb_codigo ?? $d->campo?->servicio_sireb_codigo;
+                if ($cod) {
+                    $codigosServicios->push((string) $cod);
+                }
+            }
+            foreach ($s->servicios as $srv) {
+                $codAdicional = $srv->variante?->servicio_sireb_codigo ?? $srv->servicio_sireb_id;
+                if ($codAdicional) {
+                    $codigosServicios->push((string) $codAdicional);
+                }
+            }
+            $serviciosCod = $codigosServicios->unique()->values()->all();
+
+            $canchas = $s->detalles
+                ->map(fn ($d) => $d->campo?->nombre)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            $confirmadoEn = $s->detalles
+                ->pluck('reserva.confirmado_en')
+                ->filter()
+                ->sort()
+                ->first();
+
+            $registradoPor = $registradoresPorSolicitud[$s->id] ?? 'Portal ciudadano / Web';
+
+            $montoLiquidacion = $s->monto_confirmado !== null
+                ? (float) $s->monto_confirmado
+                : (float) $s->monto_total;
+
+            $tipoPago = $s->estado === EstadoSolicitudReserva::Confirmada
+                ? 'SIREB / Recaudaciones'
+                : 'Pendiente / Sin confirmar';
+
+            return [
+                'id' => $s->id,
+                'codigo_seguimiento' => $s->codigo_seguimiento,
+                'estado' => $s->estado->value,
+                'codigo_liquidacion' => $codLiquidacion,
+                'referencia_recaudaciones' => $s->referencia_recaudaciones,
+                'servicios_cod' => $serviciosCod,
+                'servicios_cod_texto' => empty($serviciosCod) ? '—' : implode(', ', $serviciosCod),
+                'canchas' => empty($canchas) ? '—' : implode(', ', $canchas),
+                'cantidad_franjas' => $s->detalles->count(),
+                'monto_total' => (float) $s->monto_total,
+                'monto_confirmado' => $s->monto_confirmado !== null ? (float) $s->monto_confirmado : null,
+                'monto_liquidacion' => $montoLiquidacion,
+                'nro_boleta' => $s->referencia_recaudaciones,
+                'registrado_por' => $registradoPor,
+                'fecha_deposito' => $confirmadoEn?->toIso8601String(),
+                'creado_en' => $s->creado_en?->toIso8601String(),
+                'tipo_pago' => $tipoPago,
+                'depositante' => [
+                    'nombre' => $s->nombre_pagador,
+                    'ci_nit' => $s->ci_nit_pagador,
+                    'telefono' => $s->telefono_pagador,
+                ],
+                'ip_cobrador' => $s->ip_cobrador,
+            ];
+        })->values()->all();
+
+        $totalLiquidado = array_sum(array_column($items, 'monto_liquidacion'));
+
+        return [
+            'items' => $items,
+            'resumen' => [
+                'cantidad_registros' => count($items),
+                'monto_total_liquidado' => round((float) $totalLiquidado, 2),
+            ],
+        ];
     }
 }

@@ -139,4 +139,31 @@ class ReportesController extends Controller
 
         return [$desde, $hasta];
     }
+
+    /**
+     * GET /api/v1/reportes/economico
+     */
+    public function economico(Request $request): JsonResponse
+    {
+        [$desde, $hasta] = $this->validarRangoFechas($request);
+
+        $filtros = [
+            'estado' => $request->query('estado'),
+            'incluir_todos_estados' => $request->boolean('todos_estados', false),
+            'campo_id' => $request->query('campo_id'),
+            'buscar' => $request->query('buscar'),
+        ];
+
+        $resultado = $this->reportes->reporteEconomico($desde, $hasta, $filtros);
+
+        return response()->json([
+            'data' => $resultado['items'],
+            'meta' => [
+                'desde' => $desde->toDateString(),
+                'hasta' => $hasta->toDateString(),
+                'resumen' => $resultado['resumen'],
+                'nota' => ReportesService::NOTA_VISTA_OPERATIVA,
+            ],
+        ]);
+    }
 }
