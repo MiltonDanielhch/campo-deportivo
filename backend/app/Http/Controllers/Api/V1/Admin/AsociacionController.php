@@ -11,6 +11,7 @@ use App\Models\AsociacionAlumno;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Models\Ciudadano;
 
 class AsociacionController extends Controller
 {
@@ -193,5 +194,29 @@ class AsociacionController extends Controller
             'fecha_nacimiento' => $a->fecha_nacimiento?->toDateString(),
             'activo' => $a->activo,
         ];
+    }
+
+    /**
+     * Buscador de ciudadanos registrados para autocompletar al responsable
+     * en el alta/edición de asociaciones (por CI o nombre_completo).
+     */
+    public function buscarCiudadanos(Request $r): JsonResponse
+    {
+        $q = trim((string) $r->input('q', ''));
+
+        if (mb_strlen($q) < 2) {
+            return response()->json(['data' => []]);
+        }
+
+        $t = '%'.$q.'%';
+
+        $ciudadanos = Ciudadano::query()
+            ->where(fn ($x) => $x->where('ci', 'ILIKE', $t)
+                ->orWhere('nombre_completo', 'ILIKE', $t))
+            ->orderBy('nombre_completo')
+            ->limit(10)
+            ->get(['id', 'ci', 'nombre_completo', 'telefono', 'es_asociacion', 'asociacion_id']);
+
+        return response()->json(['data' => $ciudadanos]);
     }
 }

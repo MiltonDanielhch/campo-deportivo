@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Building2, Loader2, Pencil, Plus, Search, Users } from 'lucide-react';
+import { Building2, Loader2, Pencil, Plus, Search, UserCheck, Users, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +24,12 @@ import {
 } from '@/components/ui/table';
 
 import { asociacionesService } from '@/services/asociacionesService';
-import type { Asociacion, AsociacionPayload, TipoAsociacion } from '@/types/asociaciones';
+import type {
+  Asociacion,
+  AsociacionPayload,
+  CiudadanoResumen,
+  TipoAsociacion,
+} from '@/types/asociaciones';
 import DialogAlumnosAsociacion from '@/components/parametricas/DialogAlumnosAsociacion';
 
 const TIPOS: { value: TipoAsociacion; label: string }[] = [
@@ -58,6 +63,14 @@ export default function Asociaciones() {
   const [errores, setErrores] = useState<ErroresForm>({});
   const [guardando, setGuardando] = useState(false);
 
+  // Buscador de ciudadanos registrados para autocompletar responsable
+  const [queryCiudadano, setQueryCiudadano] = useState('');
+  const [resultadosCiudadanos, setResultadosCiudadanos] = useState<CiudadanoResumen[]>([]);
+  const [buscandoCiudadano, setBuscandoCiudadano] = useState(false);
+  const [dropdownAbierto, setDropdownAbierto] = useState(false);
+  const [ciudadanoVinculado, setCiudadanoVinculado] = useState<CiudadanoResumen | null>(null);
+  const buscadorRef = useRef<HTMLDivElement>(null);
+
   const [alumnosOpen, setAlumnosOpen] = useState(false);
   const [alumnosAsociacion, setAlumnosAsociacion] = useState<Asociacion | null>(null);
 
@@ -83,10 +96,65 @@ export default function Asociaciones() {
     return () => clearTimeout(t);
   }, [cargar]);
 
+  // Búsqueda con debounce de ciudadanos registrados dentro del modal
+  useEffect(() => {
+    if (!open) return;
+    const term = queryCiudadano.trim();
+    if (term.length < 2) {
+      setResultadosCiudadanos([]);
+      setBuscandoCiudadano(false);
+      return;
+    }
+
+    let cancelado = false;
+    setBuscandoCiudadano(true);
+    const t = setTimeout(async () => {
+      try {
+        const items = await asociacionesService.buscarCiudadanos(term);
+        if (!cancelado) {
+          setResultadosCiudadanos(items ?? []);
+          setDropdownAbierto(true);
+        }
+      } catch {
+        if (!cancelado) {
+          setResultadosCiudadanos([]);
+        }
+      } finally {
+        if (!cancelado) {
+          setBuscandoCiudadano(false);
+        }
+      }
+    }, 250);
+
+    return () => {
+      cancelado = true;
+      clearTimeout(t);
+    };
+  }, [queryCiudadano, open]);
+
+  // Cerrar dropdown de ciudadanos al hacer clic fuera
+  useEffect(() => {
+    const onClickOutside = (e: MouseEvent) => {
+      if (buscadorRef.current && !buscadorRef.current.contains(e.target as Node)) {
+        setDropdownAbierto(false);
+      }
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  }, []);
+
+  const resetBuscadorCiudadano = () => {
+    setQueryCiudadano('');
+    setResultadosCiudadanos([]);
+    setDropdownAbierto(false);
+    setCiudadanoVinculado(null);
+  };
+
   const abrirNueva = () => {
     setEditando(null);
     setForm(vacio());
     setErrores({});
+    resetBuscadorCiudadano();
     setOpen(true);
   };
 
@@ -104,11 +172,34 @@ export default function Asociaciones() {
       responsable_telefono: a.responsable_telefono,
     });
     setErrores({});
+    resetBuscadorCiudadano();
     setOpen(true);
   };
 
-  const set = <K extends keyof AsociacionPayload>(k: K, v: AsociacionPayload[K]) =>
+  const set = <K extends keyof AsociacionPayload>(k: K, v: AsociacionPayload[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
+    if (errores[k]) {
+      setErrores((prev) => ({ ...prev, [k]: undefined }));
+    }
+  };
+
+  const seleccionarCiudadano = (c: CiudadanoResumen) => {
+    setForm((f) => ({
+      ...f,
+      responsable_nombre: c.nombre_completo,
+      responsable_ci: c.ci,
+      responsable_telefono: c.telefono ?? null,
+    }));
+    setErrores((prev) => ({
+      ...prev,
+      responsable_nombre: undefined,
+      responsable_ci: undefined,
+      responsable_telefono: undefined,
+    }));
+    setCiudadanoVinculado(c);
+    setQueryCiudadano(`${c.nombre_completo} (CI ${c.ci})`);
+    setDropdownAbierto(false);
+  };
 
   const validar = (): boolean => {
     const e: ErroresForm = {};
@@ -375,8 +466,88 @@ export default function Asociaciones() {
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
-              <p className="text-sm font-semibold">Responsable que reserva</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold">Responsable que reserva</p>
+                {ciudadanoVinculado && (
+                  <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    <UserCheck className="size-3" />
+                    Cuenta ciudadana: CI {ciudadanoVinculado.ci}
+                  </span>
+                )}
+              </div>
             </div>
+
+            <div ref={buscadorRef} className="relative space-y-1.5 sm:col-span-2">
+              <Label className="flex items-center gap-1.5">
+                <Search className="size-3.5 text-muted-foreground" />
+                Buscar ciudadano registrado (CI o nombre)
+              </Label>
+              <div className="relative">
+                <Input
+                  value={queryCiudadano}
+                  onChange={(e) => {
+                    setQueryCiudadano(e.target.value);
+                    if (ciudadanoVinculado) setCiudadanoVinculado(null);
+                  }}
+                  onFocus={() => {
+                    if (resultadosCiudadanos.length > 0) setDropdownAbierto(true);
+                  }}
+                  placeholder="Ej: 98765432 o Sandra Justiniano — o cargá los datos abajo"
+                  className="pr-14"
+                  aria-label="Buscar ciudadano registrado por CI o nombre"
+                />
+                <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+                  {buscandoCiudadano && (
+                    <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                  )}
+                  {queryCiudadano && (
+                    <button
+                      type="button"
+                      onClick={resetBuscadorCiudadano}
+                      className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      aria-label="Limpiar búsqueda de ciudadano"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {dropdownAbierto && queryCiudadano.trim().length >= 2 && (
+                <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-md border bg-background p-1 shadow-md">
+                  {resultadosCiudadanos.length === 0 ? (
+                    <p className="px-2.5 py-2 text-xs text-muted-foreground">
+                      {buscandoCiudadano
+                        ? 'Buscando ciudadanos…'
+                        : 'Sin ciudadanos registrados con ese dato. Podés completar los campos manualmente.'}
+                    </p>
+                  ) : (
+                    resultadosCiudadanos.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => seleccionarCiudadano(c)}
+                        className="flex w-full flex-col gap-0.5 rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-muted"
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="truncate font-medium">{c.nombre_completo}</span>
+                          {c.es_asociacion && (
+                            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                              Ya vinculado
+                            </span>
+                          )}
+                        </span>
+                        <span className="truncate text-xs text-muted-foreground">
+                          CI {c.ci}
+                          {c.telefono ? ` · Tel ${c.telefono}` : ''}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="space-y-1.5">
               <Label>Nombre *</Label>
               <Input

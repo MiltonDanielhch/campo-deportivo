@@ -5,6 +5,7 @@ import type {
   Asociacion,
   AsociacionListParams,
   AsociacionPayload,
+  CiudadanoResumen,
   Paginated,
 } from '@/types/asociaciones';
 
@@ -121,6 +122,14 @@ export const asociacionesService = {
       { activo },
     );
     return unwrap<{ data: Alumno }>(raw).data;
+  },
+
+  buscarCiudadanos: async (q: string): Promise<CiudadanoResumen[]> => {
+    const raw = await apiClient.get('/v1/admin/asociaciones/buscar-ciudadanos', {
+      params: { q },
+    });
+
+    return unwrap<{ data: CiudadanoResumen[] }>(raw).data;
   },
 };
 

@@ -374,6 +374,9 @@ Route::prefix('v1/public')->middleware('throttle:60,1')->group(function () {
             // [Fase 3] alumnos de la asociacion pa' el multi-select de ventanilla.
             Route::get('/{asociacion}/alumnos', [AsociacionController::class, 'alumnos']);
 
+            // Buscador de ciudadano registrado para autocompletar responsable en asociaciones.
+            Route::get('/buscar-ciudadanos', [AsociacionController::class, 'buscarCiudadanos']);
+
             // ─── Fase 5: admin-fallback de alumnos (respaldo del presidente) ───
             // 'gestion' (estatica) ANTES de {alumno} (param), convencion del repo.
             Route::get('/{asociacion}/alumnos/gestion', [AsociacionController::class, 'alumnosGestion']);

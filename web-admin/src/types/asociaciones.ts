@@ -61,3 +61,12 @@ export interface AlumnoPayload {
   nombre_completo: string;
   fecha_nacimiento: string | null;
 }
+
+export interface CiudadanoResumen {
+  id: string;
+  ci: string;
+  nombre_completo: string;
+  telefono: string | null;
+  es_asociacion: boolean;
+  asociacion_id: string | null;
+}
