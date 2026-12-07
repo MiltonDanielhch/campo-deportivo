@@ -35,6 +35,7 @@ class RecaudacionesApiClient implements RecaudacionesApiClientInterface
     private readonly string $tokenUrl;
     private readonly string $clientId;
     private readonly string $clientSecret;
+    private readonly string $appKey;
     private readonly int $timeoutSeconds;
 
     public function __construct()
@@ -43,6 +44,7 @@ class RecaudacionesApiClient implements RecaudacionesApiClientInterface
         $this->tokenUrl = (string) config('services.recaudaciones.oauth.token_url');
         $this->clientId = (string) config('services.recaudaciones.oauth.client_id');
         $this->clientSecret = (string) config('services.recaudaciones.oauth.client_secret');
+        $this->appKey = (string) config('services.recaudaciones.app_key');
         $this->timeoutSeconds = (int) config('services.recaudaciones.timeout_seconds', 10);
     }
 
@@ -492,5 +494,22 @@ class RecaudacionesApiClient implements RecaudacionesApiClientInterface
         throw new \RuntimeException(
             'parsearWebhook() no está implementado: SIREB v1 no soporta webhooks'
         );
+    }
+
+    public function simularPagoQr(string $codigoPublico, string $transaccionId): array
+    {
+        $headers = [];
+        if ($this->appKey !== '') {
+            $headers['X-App-Key'] = $this->appKey;
+        }
+
+        $response = $this->request(
+            'post',
+            "/api/v1/publico/liquidaciones/{$codigoPublico}/qr/simular-pago",
+            ['transaccion_id' => $transaccionId],
+            $headers
+        );
+
+        return $response['data'] ?? [];
     }
 }

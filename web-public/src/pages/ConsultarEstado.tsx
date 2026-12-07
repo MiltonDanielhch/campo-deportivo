@@ -3,7 +3,7 @@ import EstadoReserva from '@/components/comprobante/EstadoReserva';
 import BloqueCobroQR from '@/components/pago/BloqueCobroQR';
 import { normalizarCobro } from '@/lib/cobro';
 import { Helmet } from 'react-helmet-async';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Search,
   Ticket,
@@ -24,7 +24,8 @@ import ComprobantePDF from '@/components/comprobante/ComprobantePDF';
 const POLLING_INTERVAL_MS = 10000; // Verificar cada 10 segundos
 
 export default function ConsultarEstado() {
-  const [codigo, setCodigo] = useState('');
+  const [searchParams] = useSearchParams();
+  const [codigo, setCodigo] = useState(() => (searchParams.get('code') ?? '').trim().toUpperCase());
   const [datos, setDatos] = useState<EstadoSolicitudPublico | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -44,8 +45,8 @@ export default function ConsultarEstado() {
   // [S16] el QR se ve en línea cuando está pendiente, sin ir y volver a Pago.
   const cobro = useMemo(() => normalizarCobro(datos), [datos]);
 
-  const consultar = async () => {
-    const limpio = codigo.trim().toUpperCase();
+  const consultarPorCodigo = async (valor: string) => {
+    const limpio = valor.trim().toUpperCase();
     if (!limpio) return;
 
     setCargando(true);
@@ -70,6 +71,17 @@ export default function ConsultarEstado() {
       setCargando(false);
     }
   };
+
+  const consultar = () => consultarPorCodigo(codigo);
+
+  useEffect(() => {
+    const codeParam = (searchParams.get('code') ?? '').trim().toUpperCase();
+    if (codeParam) {
+      setCodigo(codeParam);
+      void consultarPorCodigo(codeParam);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   // Configurar polling cuando la solicitud está pendiente
   useEffect(() => {

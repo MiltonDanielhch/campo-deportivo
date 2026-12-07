@@ -285,4 +285,14 @@ class RecaudacionesApiClientSimulado implements RecaudacionesApiClientInterface
 
         return null;
     }
+
+    public function simularPagoQr(string $codigoPublico, string $transaccionId): array
+    {
+        return [
+            'codigo_publico' => $codigoPublico,
+            'transaccion_id' => $transaccionId,
+            'estado' => 'pagada',
+            'simulado' => true,
+        ];
+    }
 }

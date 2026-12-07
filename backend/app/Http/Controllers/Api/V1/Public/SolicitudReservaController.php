@@ -73,12 +73,15 @@ class SolicitudReservaController extends Controller
             ->setStatusCode(201);
     }
 
-    /**
+/**
      * POST /api/v1/public/solicitudes-reserva/{codigo}/simular-pago
      * Solo habilitado fuera de producción para pruebas locales/staging.
      */
-    public function simularPago(string $codigo, ConfirmacionCobroService $confirmacion): JsonResponse
-    {
+    public function simularPago(
+        string $codigo,
+        ConfirmacionCobroService $confirmacion,
+        \App\Integrations\Recaudaciones\RecaudacionesApiClientInterface $recaudaciones,
+    ): JsonResponse {
         if (app()->environment('production')) {
             abort(404);
         }
@@ -89,6 +92,19 @@ class SolicitudReservaController extends Controller
 
         if (! $solicitud) {
             return response()->json(['message' => 'Solicitud de reserva no encontrada.'], 404);
+        }
+
+        $liquidacionId = $solicitud->liquidacion_id;
+        $codigoPublico = $solicitud->referencia_recaudaciones
+            ?: ($solicitud->datos_cobro_pendiente['codigo_publico'] ?? null);
+
+        if (! config('services.recaudaciones.simulador_habilitado') && filled($liquidacionId) && filled($codigoPublico)) {
+            $qr = $recaudaciones->solicitarQr((string) $liquidacionId);
+            $transaccionId = $qr['transaccion_id'] ?? null;
+
+            if (filled($transaccionId)) {
+                $recaudaciones->simularPagoQr((string) $codigoPublico, (string) $transaccionId);
+            }
         }
 
         $confirmacion->confirmar($solicitud, (float) $solicitud->monto_total);

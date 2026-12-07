@@ -50,6 +50,10 @@ class SolicitudEstadoResource extends JsonResource
                 $this->estado->value === 'confirmada',
                 fn () => $this->ci_nit_pagador,
             ),
+            'referencia_recaudaciones' => $this->when(
+                $this->estado->value === 'confirmada' && $this->referencia_recaudaciones,
+                fn () => $this->referencia_recaudaciones,
+            ),
 
             // SIREB v1: Construimos el objeto de cobro solo si está pendiente Y hay referencia_recaudaciones
             'datos_cobro_pendiente' => $this->when(

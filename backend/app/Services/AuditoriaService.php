@@ -172,7 +172,12 @@ class AuditoriaService
             return $headerId;
         }
 
-        return Request::attributes->get('request_id') ?? (string) Str::uuid();
+        $attrId = request()->attributes->get('request_id');
+        if (is_string($attrId) && $attrId !== '') {
+            return $attrId;
+        }
+
+        return (string) Str::uuid();
     }
 
     private static function sanitizar(?array $datos): ?array

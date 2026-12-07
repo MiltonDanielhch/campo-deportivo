@@ -46,6 +46,7 @@ export const router = createBrowserRouter([
       { path: '/comprobante/:codigo', element: <SuspenseWrapper><Comprobante /></SuspenseWrapper> },
       { path: '/comprobante-piscina/:codigo', element: <SuspenseWrapper><ComprobantePiscina /></SuspenseWrapper> },
       { path: '/estado', element: <SuspenseWrapper><ConsultarEstado /></SuspenseWrapper> },
+      { path: '/verificar', element: <SuspenseWrapper><ConsultarEstado /></SuspenseWrapper> },
       { path: '/login', element: <SuspenseWrapper><LoginCiudadano /></SuspenseWrapper> },
       { path: '/registro', element: <SuspenseWrapper><RegistroCiudadano /></SuspenseWrapper> },
       {

@@ -55,6 +55,7 @@ return [
         'timeout_seconds' => (int) env('RECAUDACIONES_TIMEOUT_SEGUNDOS', 10),
         // true = inyecta el Simulado (comportamiento actual); false = cliente real
         'simulador_habilitado' => env('RECAUDACIONES_SIMULADOR_HABILITADO', true),
+        'app_key' => env('SIREB_APP_KEY'),
 
         // ─── Paths SIREB configurables (Fase C.1) ───
         'paths' => [
@@ -84,6 +85,10 @@ return [
         'client_secret' => env('IBARE_CLIENT_SECRET'),
         'redirect_uri' => env('IBARE_REDIRECT_URI'),
         'spa_url' => env('IBARE_SPA_URL'),
+    ],
+
+    'canchas' => [
+        'verificacion_url' => env('CANCHAS_VERIFICACION_URL', 'https://canchas-dev.beni.gob.bo/verificar'),
     ],
 
 ];

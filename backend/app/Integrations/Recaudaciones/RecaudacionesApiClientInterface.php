@@ -81,4 +81,9 @@ interface RecaudacionesApiClientInterface
      * contenido, vence_en, simulado.
      */
     public function solicitarQr(string $liquidacionId): array;
+
+    /**
+     * Simula el pago por QR de una liquidación en entornos de prueba.
+     */
+    public function simularPagoQr(string $codigoPublico, string $transaccionId): array;
 }

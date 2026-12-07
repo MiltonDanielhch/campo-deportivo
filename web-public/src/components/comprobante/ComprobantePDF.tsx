@@ -90,6 +90,12 @@ export default function ComprobantePDF({ datos }: ComprobantePDFProps) {
   // Este bloque se activa solo cuando el backend lo agregue (ver patch más abajo).
   // No es código muerto "basura": es un feature implícito que se enciende con el campo.
   const codigoLiquidacion = datos.referencia_recaudaciones ?? null;
+  const codigoVerificacion = codigoLiquidacion || datos.codigo_seguimiento;
+  const baseVerificacion = (
+    import.meta.env.VITE_VERIFICACION_URL ||
+    'https://canchas-dev.beni.gob.bo/verificar'
+  ).replace(/\/+$/, '');
+  const urlVerificacion = `${baseVerificacion}?code=${encodeURIComponent(codigoVerificacion)}`;
 
   const [logoRoto, setLogoRoto] = useState(false);
 
@@ -261,7 +267,7 @@ export default function ComprobantePDF({ datos }: ComprobantePDFProps) {
               <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-teal-600 rounded-tr-lg" />
               <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-teal-600 rounded-bl-lg" />
               <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-teal-600 rounded-br-lg" />
-              <QRCodeSVG value={datos.codigo_seguimiento} size={140} level="M" />
+              <QRCodeSVG value={urlVerificacion} size={140} level="M" />
             </div>
           </div>
 
