@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSolicitudReservaRequest;
 use App\Http\Resources\SolicitudReservaResource;
 use App\Models\Ciudadano;
+use App\Models\SolicitudReserva;
+use App\Services\ConfirmacionCobroService;
 use App\Services\SolicitudReservaService;
 use Illuminate\Http\JsonResponse;
 
@@ -69,5 +71,34 @@ class SolicitudReservaController extends Controller
             ])
             ->response()
             ->setStatusCode(201);
+    }
+
+    /**
+     * POST /api/v1/public/solicitudes-reserva/{codigo}/simular-pago
+     * Solo habilitado fuera de producción para pruebas locales/staging.
+     */
+    public function simularPago(string $codigo, ConfirmacionCobroService $confirmacion): JsonResponse
+    {
+        if (app()->environment('production')) {
+            abort(404);
+        }
+
+        $solicitud = SolicitudReserva::with('detalles')
+            ->where('codigo_seguimiento', $codigo)
+            ->first();
+
+        if (! $solicitud) {
+            return response()->json(['message' => 'Solicitud de reserva no encontrada.'], 404);
+        }
+
+        $confirmacion->confirmar($solicitud, (float) $solicitud->monto_total);
+
+        return response()->json([
+            'message' => 'Pago simulado y reserva confirmada.',
+            'data' => [
+                'codigo_seguimiento' => $solicitud->codigo_seguimiento,
+                'estado' => $solicitud->fresh()?->estado?->value ?? 'confirmada',
+            ],
+        ]);
     }
 }

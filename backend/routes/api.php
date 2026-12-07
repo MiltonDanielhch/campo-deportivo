@@ -110,6 +110,7 @@ Route::prefix('v1/public')->middleware('throttle:60,1')->group(function () {
     Route::post('/solicitudes-reserva', [SolicitudReservaController::class, 'store'])
         ->middleware(\App\Http\Middleware\ResolveCiudadanoOpcional::class);
     Route::get('/solicitudes-reserva/{codigo}/estado', [SolicitudEstadoController::class, 'show']);
+    Route::post('/solicitudes-reserva/{codigo}/simular-pago', [SolicitudReservaController::class, 'simularPago']);
     Route::get('solicitudes-reserva', [SolicitudReservaController::class, 'index']);
     // Consulta ciudadana unificada: campos + piscina, por seguimiento, código
     // de ventanilla o CI/NIT/teléfono.
