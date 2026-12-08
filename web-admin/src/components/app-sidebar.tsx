@@ -99,6 +99,12 @@ const navGroups: NavGroup[] = [
         icon: Link2Icon,
         permiso: 'gestionar-funcionarios',
       },
+      {
+        title: 'Ciudadanos',
+        url: '/panel/ciudadanos',
+        icon: UsersIcon,
+        roles: ['admin_parametricas', 'admin_reservas'],
+      },
     ],
   },
   {

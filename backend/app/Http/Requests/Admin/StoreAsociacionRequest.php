@@ -23,6 +23,7 @@ class StoreAsociacionRequest extends FormRequest
             'convenio_numero' => ['nullable', 'string', 'max:60'],
             'convenio_desde' => ['nullable', 'date'],
             'convenio_hasta' => ['nullable', 'date', 'after_or_equal:convenio_desde'],
+            'convenio_pdf' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
             'responsable_nombre' => ['required', 'string', 'max:150'],
             'responsable_ci' => ['required', 'string', 'max:20'],
             'responsable_telefono' => ['nullable', 'string', 'max:20'],

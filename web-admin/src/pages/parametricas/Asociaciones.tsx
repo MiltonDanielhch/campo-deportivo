@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Building2, Loader2, Pencil, Plus, Search, UserCheck, Users, X } from 'lucide-react';
+import {
+  Building2,
+  FileText,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -60,6 +71,9 @@ export default function Asociaciones() {
   const [open, setOpen] = useState(false);
   const [editando, setEditando] = useState<Asociacion | null>(null);
   const [form, setForm] = useState<AsociacionPayload>(vacio());
+  const [archivoPdf, setArchivoPdf] = useState<File | null>(null);
+  const [eliminarPdf, setEliminarPdf] = useState(false);
+  const [abriendoPdfId, setAbriendoPdfId] = useState<string | null>(null);
   const [errores, setErrores] = useState<ErroresForm>({});
   const [guardando, setGuardando] = useState(false);
 
@@ -153,6 +167,8 @@ export default function Asociaciones() {
   const abrirNueva = () => {
     setEditando(null);
     setForm(vacio());
+    setArchivoPdf(null);
+    setEliminarPdf(false);
     setErrores({});
     resetBuscadorCiudadano();
     setOpen(true);
@@ -171,9 +187,47 @@ export default function Asociaciones() {
       responsable_ci: a.responsable_ci,
       responsable_telefono: a.responsable_telefono,
     });
+    setArchivoPdf(null);
+    setEliminarPdf(false);
     setErrores({});
     resetBuscadorCiudadano();
     setOpen(true);
+  };
+
+  const handleSeleccionPdf = (file: File | null) => {
+    if (!file) {
+      setArchivoPdf(null);
+      return;
+    }
+    const esPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (!esPdf) {
+      toast.error('Solo se permiten archivos en formato PDF (.pdf).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('El PDF no puede superar los 10 MB.');
+      return;
+    }
+    setArchivoPdf(file);
+    setEliminarPdf(false);
+  };
+
+  const verPdfAsociacion = async (a: Asociacion) => {
+    setAbriendoPdfId(a.id);
+    try {
+      const blob = await asociacionesService.obtenerPdfConvenioBlob(a.id);
+      const pdfBlob =
+        blob.type === 'application/pdf'
+          ? blob
+          : new Blob([blob], { type: 'application/pdf' });
+      const url = URL.createObjectURL(pdfBlob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      toast.error('No se pudo abrir el PDF del convenio.');
+    } finally {
+      setAbriendoPdfId(null);
+    }
   };
 
   const set = <K extends keyof AsociacionPayload>(k: K, v: AsociacionPayload[K]) => {
@@ -217,11 +271,17 @@ export default function Asociaciones() {
     if (!validar()) return;
     setGuardando(true);
     try {
+      const payloadConArchivo: AsociacionPayload = {
+        ...form,
+        convenio_pdf: archivoPdf,
+        eliminar_convenio_pdf: eliminarPdf,
+      };
+
       if (editando) {
-        await asociacionesService.actualizar(editando.id, form);
+        await asociacionesService.actualizar(editando.id, payloadConArchivo);
         toast.success('Asociación actualizada.');
       } else {
-        await asociacionesService.crear(form);
+        await asociacionesService.crear(payloadConArchivo);
         toast.success('Asociación dada de alta.');
       }
       setOpen(false);
@@ -350,12 +410,32 @@ export default function Asociaciones() {
                     <span className="block text-xs text-muted-foreground">
                       {a.convenio_desde ?? '—'} → {a.convenio_hasta ?? '—'}
                     </span>
-                    <Badge
-                      variant={a.vigente ? 'default' : 'outline'}
-                      className="mt-1 text-[10px]"
-                    >
-                      {a.vigente ? 'vigente' : 'vencido/sin fecha'}
-                    </Badge>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <Badge
+                        variant={a.vigente ? 'default' : 'outline'}
+                        className="text-[10px]"
+                      >
+                        {a.vigente ? 'vigente' : 'vencido/sin fecha'}
+                      </Badge>
+                      {a.tiene_convenio_pdf && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-5 px-1.5 text-[10px]"
+                          disabled={abriendoPdfId === a.id}
+                          onClick={() => verPdfAsociacion(a)}
+                          title={a.convenio_pdf_nombre ?? 'Ver PDF del convenio'}
+                        >
+                          {abriendoPdfId === a.id ? (
+                            <Loader2 className="mr-1 size-3 animate-spin" />
+                          ) : (
+                            <FileText className="mr-1 size-3 text-rose-600" />
+                          )}
+                          PDF
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Badge variant={a.activo ? 'default' : 'secondary'}>
@@ -463,6 +543,59 @@ export default function Asociaciones() {
                   <p className="text-xs text-destructive">{errores.convenio_hasta}</p>
                 )}
               </div>
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="convenio-pdf-input">Documento de convenio (PDF, máx. 10 MB)</Label>
+              <Input
+                id="convenio-pdf-input"
+                type="file"
+                accept="application/pdf,.pdf"
+                onChange={(e) => handleSeleccionPdf(e.target.files?.[0] ?? null)}
+              />
+              {archivoPdf && (
+                <div className="flex items-center justify-between rounded-md border bg-muted/40 px-2.5 py-1.5 text-xs">
+                  <span className="truncate font-medium">{archivoPdf.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setArchivoPdf(null)}
+                    className="ml-2 text-muted-foreground hover:text-foreground"
+                  >
+                    Quitar
+                  </button>
+                </div>
+              )}
+              {!archivoPdf && editando?.tiene_convenio_pdf && !eliminarPdf && (
+                <div className="flex items-center justify-between rounded-md border bg-muted/40 px-2.5 py-1.5 text-xs">
+                  <span className="flex items-center gap-1.5 truncate">
+                    <FileText className="size-3.5 text-rose-600" />
+                    <span className="truncate">
+                      {editando.convenio_pdf_nombre ?? 'Convenio adjunto.pdf'}
+                    </span>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => verPdfAsociacion(editando)}
+                      className="text-teal-600 hover:underline"
+                    >
+                      Ver PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEliminarPdf(true)}
+                      className="inline-flex items-center gap-1 text-destructive hover:underline"
+                    >
+                      <Trash2 className="size-3" /> Quitar PDF
+                    </button>
+                  </div>
+                </div>
+              )}
+              {eliminarPdf && (
+                <p className="text-xs text-amber-600">
+                  Se eliminará el PDF actual al guardar los cambios.
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">

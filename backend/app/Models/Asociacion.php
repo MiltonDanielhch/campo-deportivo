@@ -15,7 +15,7 @@ class Asociacion extends Model
     protected $fillable = [
         'nit', 'nombre', 'tipo', 'convenio_numero',
         'convenio_desde', 'convenio_hasta',
-        'responsable_nombre', 'responsable_ci', 'responsable_telefono', 'activo',
+        'responsable_nombre', 'responsable_ci', 'responsable_telefono', 'activo', 'convenio_pdf_path', 'convenio_pdf_nombre',
     ];
 
     protected $casts = [

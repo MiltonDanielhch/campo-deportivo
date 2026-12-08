@@ -362,8 +362,21 @@ Route::prefix('v1/public')->middleware('throttle:60,1')->group(function () {
         Route::post('/', [AsociacionController::class, 'store']);
         Route::get('/{asociacion}', [AsociacionController::class, 'show']);
         Route::put('/{asociacion}', [AsociacionController::class, 'update']);
+        Route::get('/{asociacion}/convenio', [AsociacionController::class, 'descargarConvenio']);
         Route::patch('/{asociacion}/estado', [AsociacionController::class, 'cambiarEstado']);
     });
+
+    // ─── Gestión administrativa de Ciudadanos (app móvil y portal) ───
+    Route::middleware('role:admin_parametricas|admin_reservas')
+        ->prefix('v1/admin/ciudadanos')
+        ->group(function () {
+            Route::get('/', [\App\Http\Controllers\Api\V1\Admin\CiudadanoController::class, 'index']);
+            Route::post('/', [\App\Http\Controllers\Api\V1\Admin\CiudadanoController::class, 'store']);
+            Route::get('/{ciudadano}', [\App\Http\Controllers\Api\V1\Admin\CiudadanoController::class, 'show']);
+            Route::put('/{ciudadano}', [\App\Http\Controllers\Api\V1\Admin\CiudadanoController::class, 'update']);
+            Route::post('/{ciudadano}/reset-password', [\App\Http\Controllers\Api\V1\Admin\CiudadanoController::class, 'resetPassword']);
+            Route::patch('/{ciudadano}/estado', [\App\Http\Controllers\Api\V1\Admin\CiudadanoController::class, 'cambiarEstado']);
+        });
 
     // ─── Asociaciones: lectura por CI del responsable (pa' la ventanilla) ───
     Route::middleware('role:admin_parametricas|admin_reservas')

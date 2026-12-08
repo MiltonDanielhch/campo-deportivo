@@ -22,6 +22,37 @@ function unwrap<T>(raw: unknown): T {
   return raw as T;
 }
 
+function buildAsociacionFormData(payload: Partial<AsociacionPayload>): FormData {
+  const fd = new FormData();
+  const entries: [string, string | null | undefined][] = [
+    ['nit', payload.nit],
+    ['nombre', payload.nombre],
+    ['tipo', payload.tipo ?? ''],
+    ['convenio_numero', payload.convenio_numero ?? ''],
+    ['convenio_desde', payload.convenio_desde ?? ''],
+    ['convenio_hasta', payload.convenio_hasta ?? ''],
+    ['responsable_nombre', payload.responsable_nombre],
+    ['responsable_ci', payload.responsable_ci],
+    ['responsable_telefono', payload.responsable_telefono ?? ''],
+  ];
+
+  for (const [key, val] of entries) {
+    if (val !== undefined) {
+      fd.append(key, val ?? '');
+    }
+  }
+
+  if (payload.convenio_pdf instanceof File) {
+    fd.append('convenio_pdf', payload.convenio_pdf);
+  }
+
+  if (payload.eliminar_convenio_pdf) {
+    fd.append('eliminar_convenio_pdf', '1');
+  }
+
+  return fd;
+}
+
 export const asociacionesService = {
   listar: async (params: AsociacionListParams = {}): Promise<Paginated<Asociacion>> => {
     const raw = await apiClient.get('/v1/asociaciones', { params });
@@ -29,13 +60,39 @@ export const asociacionesService = {
   },
 
   crear: async (payload: AsociacionPayload): Promise<Asociacion> => {
-    const raw = await apiClient.post('/v1/asociaciones', payload);
+    if (payload.convenio_pdf instanceof File) {
+      const fd = buildAsociacionFormData(payload);
+      const raw = await apiClient.post('/v1/asociaciones', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return unwrap<{ data: Asociacion }>(raw).data;
+    }
+
+    const { convenio_pdf: _p, eliminar_convenio_pdf: _e, ...jsonPayload } = payload;
+    const raw = await apiClient.post('/v1/asociaciones', jsonPayload);
     return unwrap<{ data: Asociacion }>(raw).data;
   },
 
   actualizar: async (id: string, payload: Partial<AsociacionPayload>): Promise<Asociacion> => {
-    const raw = await apiClient.put(`/v1/asociaciones/${id}`, payload);
+    if (payload.convenio_pdf instanceof File || payload.eliminar_convenio_pdf) {
+      const fd = buildAsociacionFormData(payload);
+      fd.append('_method', 'PUT');
+      const raw = await apiClient.post(`/v1/asociaciones/${id}`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return unwrap<{ data: Asociacion }>(raw).data;
+    }
+
+    const { convenio_pdf: _p, eliminar_convenio_pdf: _e, ...jsonPayload } = payload;
+    const raw = await apiClient.put(`/v1/asociaciones/${id}`, jsonPayload);
     return unwrap<{ data: Asociacion }>(raw).data;
+  },
+
+  obtenerPdfConvenioBlob: async (id: string): Promise<Blob> => {
+    const res = await apiClient.get(`/v1/asociaciones/${id}/convenio`, {
+      responseType: 'blob',
+    });
+    return unwrap<Blob>(res);
   },
 
   cambiarEstado: async (id: string, activo: boolean): Promise<Asociacion> => {

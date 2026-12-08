@@ -8,6 +8,9 @@ export interface Asociacion {
   convenio_numero: string | null;
   convenio_desde: string | null;
   convenio_hasta: string | null;
+  tiene_convenio_pdf?: boolean;
+  convenio_pdf_nombre?: string | null;
+  convenio_pdf_url?: string | null;
   responsable_nombre: string;
   responsable_ci: string;
   responsable_telefono: string | null;
@@ -24,6 +27,8 @@ export interface AsociacionPayload {
   convenio_numero: string | null;
   convenio_desde: string | null;
   convenio_hasta: string | null;
+  convenio_pdf?: File | null;
+  eliminar_convenio_pdf?: boolean;
   responsable_nombre: string;
   responsable_ci: string;
   responsable_telefono: string | null;

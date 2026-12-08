@@ -10,6 +10,7 @@ import CamposDeportivos from '@/pages/parametricas/CamposDeportivos';
 import Tarifas from '@/pages/parametricas/Tarifas';
 import FuncionariosPage from '@/pages/usuarios/Funcionarios';
 import Asignaciones from '@/pages/usuarios/Asignaciones';
+import CiudadanosPage from '@/pages/usuarios/Ciudadanos';
 import MisCampos from '@/pages/ocupacion/MisCampos';
 import MapaGlobal from '@/pages/ocupacion/MapaGlobal';
 import DashboardReportes from '@/pages/reportes/Dashboard';
@@ -55,8 +56,9 @@ function App() {
             <Route path="parametricas/campos/:campoId/piscina/turnos" element={<TurnosPiscina />} />
             <Route path="parametricas/asociaciones" element={<Asociaciones />} />
 
-            {/* Usuarios (Fase 2.7) */}
+            {/* Usuarios y Ciudadanos */}
             <Route path="funcionarios" element={<FuncionariosPage />} />
+            <Route path="ciudadanos" element={<CiudadanosPage />} />
 
             {/* Reservas (Módulo 7) */}
             <Route path="reservas" element={<Reservas />} />

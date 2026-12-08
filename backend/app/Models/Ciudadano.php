@@ -34,6 +34,8 @@ class Ciudadano extends Authenticatable
     {
         return [
             'es_asociacion' => 'boolean',
+            'activo' => 'boolean',
+            'debe_cambiar_password' => 'boolean',
             'creado_en' => 'datetime',
         ];
     }

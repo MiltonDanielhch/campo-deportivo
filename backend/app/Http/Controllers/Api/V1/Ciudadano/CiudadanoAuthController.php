@@ -62,6 +62,13 @@ class CiudadanoAuthController extends Controller
             return response()->json(['error' => 'CREDENCIALES_INVALIDAS'], 401);
         }
 
+        if ($ciudadano->activo === false) {
+            return response()->json([
+                'error' => 'CUENTA_INHABILITADA',
+                'message' => 'Tu cuenta fue inhabilitada por administración.',
+            ], 403);
+        }
+
         // [revinculacion] El admin puede dar de alta (o inhabilitar) la asociacion
         // DESPUES de que el presidente se registro. El registro solo vincula al
         // crear la cuenta; sin esto, quien se registro antes queda congelado como

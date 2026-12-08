@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Models\Ciudadano;
+use Illuminate\Support\Facades\Storage;
 
 class AsociacionController extends Controller
 {
@@ -29,16 +30,72 @@ class AsociacionController extends Controller
 
     public function store(StoreAsociacionRequest $r)
     {
-        $a = Asociacion::create($r->validated());
-        return (new AsociacionResource($a))->response()->setStatusCode(201);
+        $datos = $r->safe()->except(['convenio_pdf']);
+        $a = Asociacion::create($datos);
+
+        if ($r->hasFile('convenio_pdf')) {
+            $archivo = $r->file('convenio_pdf');
+            $ruta = $archivo->store('convenios', 'local');
+            $a->convenio_pdf_path = $ruta;
+            $a->convenio_pdf_nombre = $archivo->getClientOriginalName();
+            $a->save();
+        }
+
+        $aFresh = $a->fresh();
+        $this->resincronizarCiudadanoResponsable($aFresh?->responsable_ci);
+
+        return (new AsociacionResource($aFresh))->response()->setStatusCode(201);
     }
 
     public function show(Asociacion $asociacion) { return new AsociacionResource($asociacion); }
 
     public function update(UpdateAsociacionRequest $r, Asociacion $asociacion)
     {
-        $asociacion->update($r->validated());
-        return new AsociacionResource($asociacion);
+        $ciAnterior = $asociacion->getOriginal('responsable_ci');
+        $datos = $r->safe()->except(['convenio_pdf', 'eliminar_convenio_pdf']);
+        $asociacion->update($datos);
+
+        if ($r->boolean('eliminar_convenio_pdf') && $asociacion->convenio_pdf_path) {
+            Storage::disk('local')->delete($asociacion->convenio_pdf_path);
+            $asociacion->convenio_pdf_path = null;
+            $asociacion->convenio_pdf_nombre = null;
+            $asociacion->save();
+        }
+
+        if ($r->hasFile('convenio_pdf')) {
+            if ($asociacion->convenio_pdf_path) {
+                Storage::disk('local')->delete($asociacion->convenio_pdf_path);
+            }
+            $archivo = $r->file('convenio_pdf');
+            $ruta = $archivo->store('convenios', 'local');
+            $asociacion->convenio_pdf_path = $ruta;
+            $asociacion->convenio_pdf_nombre = $archivo->getClientOriginalName();
+            $asociacion->save();
+        }
+
+        $asociacionFresh = $asociacion->fresh();
+
+        if ($ciAnterior && $ciAnterior !== $asociacionFresh?->responsable_ci) {
+            $this->resincronizarCiudadanoResponsable($ciAnterior);
+        }
+        $this->resincronizarCiudadanoResponsable($asociacionFresh?->responsable_ci);
+
+        return new AsociacionResource($asociacionFresh);
+    }
+
+    public function descargarConvenio(Request $r, Asociacion $asociacion)
+    {
+        if (! $asociacion->convenio_pdf_path || ! Storage::disk('local')->exists($asociacion->convenio_pdf_path)) {
+            return response()->json(['message' => 'La asociación no tiene un PDF de convenio adjunto.'], 404);
+        }
+
+        $nombreDescarga = $asociacion->convenio_pdf_nombre ?: "convenio-{$asociacion->id}.pdf";
+        $disposicion = $r->boolean('download') ? 'attachment' : 'inline';
+
+        return Storage::disk('local')->response($asociacion->convenio_pdf_path, $nombreDescarga, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "{$disposicion}; filename=\"{$nombreDescarga}\"",
+        ]);
     }
 
     public function cambiarEstado(Request $r, Asociacion $asociacion)
@@ -218,5 +275,22 @@ class AsociacionController extends Controller
             ->get(['id', 'ci', 'nombre_completo', 'telefono', 'es_asociacion', 'asociacion_id']);
 
         return response()->json(['data' => $ciudadanos]);
+    }
+
+    private function resincronizarCiudadanoResponsable(?string $ci): void
+    {
+        if (! $ci) {
+            return;
+        }
+
+        $ciudadano = Ciudadano::where('ci', trim($ci))->first();
+        if (! $ciudadano) {
+            return;
+        }
+
+        $asociacion = app(\App\Services\AsociacionVigenteResolver::class)->porCi($ciudadano->ci);
+        $ciudadano->es_asociacion = $asociacion !== null;
+        $ciudadano->asociacion_id = $asociacion?->id;
+        $ciudadano->save();
     }
 }

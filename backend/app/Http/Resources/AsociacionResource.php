@@ -22,6 +22,11 @@ class AsociacionResource extends JsonResource
             'convenio_numero' => $this->convenio_numero,
             'convenio_desde' => $this->convenio_desde?->toDateString(),
             'convenio_hasta' => $this->convenio_hasta?->toDateString(),
+            'tiene_convenio_pdf' => ! empty($this->convenio_pdf_path),
+            'convenio_pdf_nombre' => $this->convenio_pdf_nombre,
+            'convenio_pdf_url' => ! empty($this->convenio_pdf_path)
+                ? url("/api/v1/asociaciones/{$this->id}/convenio")
+                : null,
             'responsable_nombre' => $this->responsable_nombre,
             'responsable_ci' => $this->responsable_ci,
             'responsable_telefono' => $this->responsable_telefono,
