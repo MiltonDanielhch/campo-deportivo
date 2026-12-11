@@ -20,10 +20,27 @@ class FuncionarioController extends Controller
         private FuncionarioService $service
     ) {}
 
-    /**
-     * GET /api/v1/funcionarios
-     * Listado con filtros opcionales por rol y estado.
+/**
+     * GET /api/v1/funcionarios/buscar-personal?q=...
+     * Busca personas en el directorio de RR.HH. para autocompletar alta y Mamoré ID.
      */
+    public function buscarPersonal(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $resultados = $this->service->buscarPersonal($validated['q'] ?? '');
+
+        return response()->json([
+            'data' => $resultados,
+        ]);
+    }
+
+    /**
+    * GET /api/v1/funcionarios
+    * Listado con filtros opcionales por rol y estado.
+    */
     public function index(Request $request): JsonResponse
     {
         $funcionarios = $this->service->listar(

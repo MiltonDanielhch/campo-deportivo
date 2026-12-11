@@ -91,4 +91,17 @@ return [
         'verificacion_url' => env('CANCHAS_VERIFICACION_URL', 'https://canchas-dev.beni.gob.bo/verificar'),
     ],
 
+    'mamore' => [
+        'url' => env('MAMORE_URL', 'https://mamore.beni.gob.bo'),
+        'token' => env('MAMORE_TOKEN'),
+        'origin' => env('MAMORE_ORIGIN'),
+        'timeout' => (int) env('MAMORE_TIMEOUT', 30),
+    ],
+
+    'personal_api' => [
+        'url' => env('PERSONAL_API_URL', env('SYSADMIN_API_URL')),
+        'key' => env('PERSONAL_API_KEY', env('SYSADMIN_API_KEY')),
+        'timeout' => (int) env('PERSONAL_API_TIMEOUT', 10),
+    ],
+
 ];

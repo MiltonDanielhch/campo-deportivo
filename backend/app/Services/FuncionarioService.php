@@ -6,6 +6,8 @@ use App\Models\Funcionario;
 use App\Models\Rol;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -27,6 +29,106 @@ class FuncionarioService
         }
 
         return $query->orderBy('nombre_completo')->paginate($perPage);
+    }
+
+    /**
+     * Consulta el endpoint /people de la API de Datos Personales (solo lectura).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+public function buscarPersonal(string $termino = ''): array
+    {
+        $mamoreUrl = rtrim((string) config('services.mamore.url', 'https://mamore.beni.gob.bo'), '/');
+        $mamoreToken = (string) config('services.mamore.token');
+        $mamoreOrigin = (string) config('services.mamore.origin');
+        $timeout = (int) config('services.mamore.timeout', 30);
+
+        Log::info('[MamorePersonalBuscar] Iniciando consulta', [
+            'termino' => $termino,
+            'mamore_url' => $mamoreUrl,
+            'mamore_origin' => $mamoreOrigin,
+            'tiene_token' => $mamoreToken !== '',
+        ]);
+
+        if ($mamoreUrl === '' || $mamoreToken === '' || $mamoreOrigin === '') {
+            throw ValidationException::withMessages([
+                'mamore_id' => 'Configurá MAMORE_URL, MAMORE_TOKEN y MAMORE_ORIGIN en el .env del backend y ejecutá php artisan config:clear.',
+            ]);
+        }
+
+        $limpio = trim($termino);
+        $query = $limpio !== ''
+            ? ['search' => $limpio, 'limit' => 50]
+            : ['limit' => 100];
+
+        try {
+            $response = Http::baseUrl($mamoreUrl)
+                ->withToken($mamoreToken)
+                ->withHeaders([
+                    'Origin' => $mamoreOrigin,
+                    'Accept' => 'application/json',
+                ])
+                ->timeout($timeout)
+                ->get('api/externo/personal/funcionarios', $query);
+        } catch (\Throwable $e) {
+            Log::error('[MamorePersonalBuscar] Error de conexión', ['error' => $e->getMessage()]);
+            throw ValidationException::withMessages([
+                'mamore_id' => 'No se pudo conectar con la API de personal de MAMORE: '.$e->getMessage(),
+            ]);
+        }
+
+        if (! $response->successful()) {
+            $code = $response->json('code') ?? 'http_'.$response->status();
+            $msg = $response->json('message') ?? substr((string) $response->body(), 0, 200);
+            Log::warning('[MamorePersonalBuscar] Respuesta no exitosa', [
+                'status' => $response->status(),
+                'code' => $code,
+                'message' => $msg,
+            ]);
+            throw ValidationException::withMessages([
+                'mamore_id' => "MAMORE ({$response->status()} / {$code}): {$msg}",
+            ]);
+        }
+
+        $items = $response->json('data', []);
+        if (! is_array($items)) {
+            return [];
+        }
+
+        return collect($items)
+            ->filter(fn ($item) => is_array($item))
+            ->map(function (array $persona): array {
+                $nombreCompleto = trim((string) ($persona['full_name'] ?? ''));
+                $ciRaw = (string) ($persona['ci'] ?? '');
+                $ciLimpio = preg_replace('/[^A-Z0-9]/', '', strtoupper($ciRaw));
+
+                $partesNombre = preg_split('/\s+/', Str::lower(Str::ascii($nombreCompleto))) ?: [];
+                $partesNombre = array_values(array_filter(
+                    $partesNombre,
+                    fn (string $p) => preg_match('/^[a-z0-9._]+$/', $p) === 1
+                ));
+                $usuarioSugerido = count($partesNombre) >= 2
+                    ? Str::limit($partesNombre[0].'.'.$partesNombre[count($partesNombre) - 1], 50, '')
+                    : Str::limit($partesNombre[0] ?? '', 50, '');
+
+                $contrato = is_array($persona['contrato'] ?? null) ? $persona['contrato'] : null;
+                $mamoreId = $persona['id'] ?? null;
+
+                return [
+                    'id' => $persona['id'] ?? null,
+                    'nombre_completo' => $nombreCompleto,
+                    'ci' => (string) $ciLimpio,
+                    'usuario_sugerido' => $usuarioSugerido,
+                    'mamore_id' => $mamoreId !== null ? (string) $mamoreId : null,
+                    'cargo' => $contrato['cargo_completo'] ?? $contrato['cargo'] ?? null,
+                    'unidad' => $contrato['unidad']['sigla']
+                        ?? $contrato['unidad']['nombre']
+                        ?? ($contrato['direccion']['sigla'] ?? null),
+                ];
+            })
+            ->filter(fn (array $p) => $p['nombre_completo'] !== '')
+            ->values()
+            ->all();
     }
 
     public function crear(array $data): Funcionario

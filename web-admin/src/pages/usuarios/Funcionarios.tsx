@@ -18,6 +18,8 @@ import {
   EyeOff,
   Dices,
   Copy,
+  Loader2,
+  UserCheck,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -65,7 +67,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { funcionariosService } from '@/services/funcionariosService';
-import type { Funcionario, Rol } from '@/types/usuarios';
+import type { CandidatoPersonal, Funcionario, Rol } from '@/types/usuarios';
 import { configDeRol } from '@/lib/roles';
 import { fechaRelativa } from '@/lib/fecha';
 import { iniciales } from '@/lib/texto';
@@ -112,6 +114,15 @@ export default function Funcionarios() {
   const [guardando, setGuardando] = useState(false);
   const [errores, setErrores] = useState<Record<string, string[]>>({});
 
+  // ─── Selector de personal / Mamoré ID dentro del modal ───
+  const [consultaPersonal, setConsultaPersonal] = useState('');
+  const [candidatoSeleccionadoKey, setCandidatoSeleccionadoKey] = useState('');
+  const [candidatos, setCandidatos] = useState<CandidatoPersonal[]>([]);
+  const [buscandoPersonal, setBuscandoPersonal] = useState(false);
+  const [errorBusquedaPersonal, setErrorBusquedaPersonal] = useState<string | null>(
+    null,
+  );
+
   const [editando, setEditando] = useState<Funcionario | null>(null);
 
   const navigate = useNavigate();
@@ -152,6 +163,68 @@ export default function Funcionarios() {
       .catch(() => toast.error('No se pudieron cargar los roles'));
   }, []);
 
+  // ─── Carga inicial y búsqueda debounced de personal para el Select ───
+  useEffect(() => {
+    if (!dialogAbierto) return;
+    const q = consultaPersonal.trim();
+    if (q.length === 1) return;
+
+    let cancelado = false;
+    setBuscandoPersonal(true);
+    setErrorBusquedaPersonal(null);
+
+    const timer = window.setTimeout(
+      async () => {
+        try {
+          const res = await funcionariosService.buscarPersonal(q);
+          if (!cancelado) {
+            setCandidatos(res);
+          }
+      } catch (err: any) {
+        if (!cancelado) {
+          console.error('[buscarPersonal 422/error]', err?.response?.status, err?.response?.data);
+          const msg =
+            err?.response?.data?.errors?.mamore_id?.[0] ??
+            err?.response?.data?.message ??
+            'No se pudo cargar el directorio de personal';
+          setErrorBusquedaPersonal(msg);
+          setCandidatos([]);
+        }
+      } finally {
+          if (!cancelado) {
+            setBuscandoPersonal(false);
+          }
+        }
+      },
+      q.length === 0 ? 0 : 300,
+    );
+
+    return () => {
+      cancelado = true;
+      window.clearTimeout(timer);
+    };
+  }, [consultaPersonal, dialogAbierto]);
+
+  const seleccionarCandidatoPorKey = (key: string) => {
+    setCandidatoSeleccionadoKey(key);
+    const persona = candidatos.find(
+      (p, idx) => `${p.id ?? p.ci}-${idx}` === key,
+    );
+    if (!persona) return;
+
+    setNombreCompleto(persona.nombre_completo);
+    if (persona.ci) {
+      setCi(persona.ci);
+    }
+    if (persona.usuario_sugerido) {
+      setUsuario(persona.usuario_sugerido);
+    }
+    if (persona.mamore_id) {
+      setMamoreId(persona.mamore_id);
+    }
+    toast.success(`Datos cargados de ${persona.nombre_completo}`);
+  };
+
   const cambiarFiltros = (rol: string, estado: string) => {
     setFiltroRol(rol);
     setFiltroEstado(estado);
@@ -162,6 +235,10 @@ export default function Funcionarios() {
   const abrirNuevo = () => {
     setEditando(null);
     setErrores({});
+    setConsultaPersonal('');
+    setCandidatoSeleccionadoKey('');
+    setCandidatos([]);
+    setErrorBusquedaPersonal(null);
     setNombreCompleto('');
     setCi('');
     setUsuario('');
@@ -176,6 +253,10 @@ export default function Funcionarios() {
 
   const abrirEditar = (f: Funcionario) => {
     setEditando(f);
+    setConsultaPersonal('');
+    setCandidatoSeleccionadoKey('');
+    setCandidatos([]);
+    setErrorBusquedaPersonal(null);
     setNombreCompleto(f.nombre_completo);
     setCi(f.ci);
     setUsuario(f.usuario);
@@ -676,6 +757,7 @@ export default function Funcionarios() {
           if (!abierto) {
             setErrores({});
             setMostrarPassword(false);
+            setCandidatos([]);
           }
         }}
       >
@@ -692,13 +774,96 @@ export default function Funcionarios() {
                 <DialogDescription className="text-xs">
                   {editando
                     ? 'Actualizá datos, Mamoré ID o acceso de emergencia.'
-                    : 'Vinculá su ID de Mamoré (claim sub de Ibare) para habilitar su ingreso.'}
+                    : 'Buscá o vinculá su ID de Mamoré (claim sub de Ibare) para habilitar su ingreso.'}
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Selector de funcionario desde directorio RR.HH. */}
+            <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+              <Label
+                htmlFor="select_personal_mamore"
+                className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+              >
+                Seleccionar funcionario (autocompletar datos y Mamoré ID)
+              </Label>
+
+              <Select
+                value={candidatoSeleccionadoKey}
+                onValueChange={seleccionarCandidatoPorKey}
+              >
+                <SelectTrigger
+                  id="select_personal_mamore"
+                  className="w-full bg-background"
+                >
+                  <span className="flex min-w-0 items-center gap-2 text-left">
+                    {buscandoPersonal ? (
+                      <Loader2 className="size-3.5 animate-spin text-muted-foreground shrink-0" />
+                    ) : (
+                      <UserCheck className="size-3.5 text-primary shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {candidatoSeleccionadoKey
+                        ? nombreCompleto || 'Funcionario seleccionado'
+                        : buscandoPersonal
+                          ? 'Cargando funcionarios...'
+                          : 'Seleccioná una persona de la lista'}
+                    </span>
+                  </span>
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  <div className="p-2 border-b sticky top-0 bg-popover z-10">
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+                      <Input
+                        value={consultaPersonal}
+                        onChange={(e) => setConsultaPersonal(e.target.value)}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        placeholder="Filtrar por nombre o CI..."
+                        className="h-8 pl-8 text-xs"
+                      />
+                    </div>
+                  </div>
+                  {candidatos.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+                      {buscandoPersonal
+                        ? 'Buscando...'
+                        : 'Sin resultados para mostrar'}
+                    </div>
+                  ) : (
+                    candidatos.map((persona, idx) => {
+                      const itemKey = `${persona.id ?? persona.ci}-${idx}`;
+                      return (
+                        <SelectItem key={itemKey} value={itemKey}>
+                          <div className="flex flex-col text-left">
+                            <span className="text-xs font-semibold">
+                              {persona.nombre_completo}
+                              {persona.mamore_id
+                                ? ` · Mamoré #${persona.mamore_id}`
+                                : ''}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground">
+                              CI {persona.ci}
+                              {persona.cargo ? ` · ${persona.cargo}` : ''}
+                            </span>
+                          </div>
+                        </SelectItem>
+                      );
+                    })
+                  )}
+                </SelectContent>
+              </Select>
+
+              {errorBusquedaPersonal && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                  <AlertCircle className="size-3.5 shrink-0" />
+                  <span>{errorBusquedaPersonal}</span>
+                </p>
+              )}
+            </div>
+
             {/* Preview del avatar */}
             <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/40 border border-border">
               <Avatar className="size-12 rounded-lg bg-gradient-to-br from-teal-400 to-emerald-600">

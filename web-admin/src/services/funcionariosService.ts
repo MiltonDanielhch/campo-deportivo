@@ -2,6 +2,7 @@ import apiClient from './apiClient';
 import type { PaginatedResponse } from '@/types/parametricas';
 import type {
   CambioEstadoFuncionarioPayload,
+  CandidatoPersonal,
   Funcionario,
   FuncionarioPayload,
   FuncionarioUpdatePayload,
@@ -78,6 +79,17 @@ export const funcionariosService = {
   async listarRoles(): Promise<Rol[]> {
     // ✅ CORREGIDO: agregado /v1 al inicio
     const { data } = await apiClient.get<{ data: Rol[] }>('/v1/roles');
+    return data.data;
+  },
+
+  /**
+   * Busca personas en el directorio de RR.HH. para autocompletar alta y Mamoré ID.
+   */
+  async buscarPersonal(q = ''): Promise<CandidatoPersonal[]> {
+    const { data } = await apiClient.get<{ data: CandidatoPersonal[] }>(
+      `${BASE}/buscar-personal`,
+      { params: q.trim() ? { q: q.trim() } : {} },
+    );
     return data.data;
   },
 };

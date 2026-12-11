@@ -89,3 +89,14 @@ export interface AsignacionFuncionario {
 export interface FuncionarioConAsignaciones extends Funcionario {
   campos_asignados: CampoDeportivo[];
 }
+
+/** Candidato devuelto por el buscador de personal para autocompletar alta. */
+export interface CandidatoPersonal {
+  id: number | string | null;
+  nombre_completo: string;
+  ci: string;
+  usuario_sugerido: string;
+  mamore_id: string | null;
+  cargo: string | null;
+  unidad: string | null;
+}

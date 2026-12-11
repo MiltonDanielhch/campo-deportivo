@@ -198,6 +198,7 @@ Route::prefix('v1/public')->middleware('throttle:60,1')->group(function () {
 
         // Funcionarios (HU-B1)
         Route::prefix('v1/funcionarios')->group(function () {
+            Route::get('/buscar-personal', [FuncionarioController::class, 'buscarPersonal']);
             Route::get('/', [FuncionarioController::class, 'index']);
             Route::post('/', [FuncionarioController::class, 'store']);
             Route::get('/{funcionario}', [FuncionarioController::class, 'show']);
