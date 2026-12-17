@@ -14,6 +14,7 @@ import {
   Clock,
   Info,
   Ticket,
+  FlaskConical,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -109,6 +110,8 @@ export default function Pago() {
   const { limpiar } = useCarritoStore();
   const [vista, setVista] = useState<Vista>('cargando');
   const [estado, setEstado] = useState<EstadoPago | null>(null);
+  const [simulando, setSimulando] = useState(false);
+  const [errorSimulacion, setErrorSimulacion] = useState<string | null>(null);
 
   const cobro = useMemo(() => normalizarCobro(estado), [estado]);
   const mensajeRechazo = useMemo(
@@ -178,6 +181,24 @@ export default function Pago() {
   const handleExpirarLocal = useCallback(() => {
     setVista('expirada');
   }, []);
+
+  // ─── Simular pago (solo desarrollo/testing) ───
+  const handleSimularPago = async () => {
+    if (!codigo) return;
+    setSimulando(true);
+    setErrorSimulacion(null);
+    try {
+      await api.post(`/public/solicitudes-reserva/${codigo}/simular-pago`);
+      // Esperar un momento para que el backend procese el webhook
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      await consultarEstado();
+    } catch (err: any) {
+      const msg = err.response?.data?.message || 'No se pudo simular el pago.';
+      setErrorSimulacion(msg);
+    } finally {
+      setSimulando(false);
+    }
+  };
 
   const getColorClasses = (color: string) => {
     if (color === 'red') {
@@ -282,6 +303,41 @@ export default function Pago() {
                       codigoSeguimiento={estado.codigo_seguimiento}
                       sirebBaseUrl={SIREB_PANEL_URL}
                     />
+                  )}
+
+                  {/* ─── Botón de simulación de pago (solo desarrollo) ─── */}
+                  {import.meta.env.DEV && (
+                    <div className="mt-6 pt-6 border-t border-slate-200">
+                      <div className="flex items-center justify-center gap-2 mb-3">
+                        <FlaskConical className="w-4 h-4 text-amber-600" />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-amber-700">
+                          Modo desarrollo
+                        </span>
+                      </div>
+                      {errorSimulacion && (
+                        <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+                          {errorSimulacion}
+                        </div>
+                      )}
+                      <Button
+                        onClick={handleSimularPago}
+                        disabled={simulando}
+                        variant="outline"
+                        className="w-full rounded-xl border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800"
+                      >
+                        {simulando ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Simulando pago...
+                          </>
+                        ) : (
+                          <>
+                            <FlaskConical className="w-4 h-4 mr-2" />
+                            Simular pago (testing)
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   )}
                 </CardContent>
               </Card>
