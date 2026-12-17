@@ -306,7 +306,7 @@ export default function Pago() {
                   )}
 
                   {/* ─── Botón de simulación de pago (solo desarrollo) ─── */}
-                  {import.meta.env.DEV && (
+                  {(import.meta.env.DEV || import.meta.env.VITE_SHOW_SIMULATE_PAYMENT === 'true') && (
                     <div className="mt-6 pt-6 border-t border-slate-200">
                       <div className="flex items-center justify-center gap-2 mb-3">
                         <FlaskConical className="w-4 h-4 text-amber-600" />
