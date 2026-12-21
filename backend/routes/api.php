@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\Admin\ArancelVarianteController;
 use App\Http\Controllers\Api\V1\UbicacionController;
 use App\Http\Controllers\Api\V1\Admin\AsociacionController;
 use App\Http\Controllers\Api\V1\Admin\AuditoriaController as AdminAuditoriaController;
+use App\Http\Controllers\Api\V1\Admin\DisponibilidadRegularizacionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -278,6 +279,13 @@ Route::prefix('v1/public')->middleware('throttle:60,1')->group(function () {
             });
     });
     // ─── FIN Fase 7.1 ───
+
+    // ─── Regularización tras caída: disponibilidad histórica acotada ───
+    Route::middleware('role:admin_parametricas|admin_reservas')
+        ->prefix('v1/admin/campos/{campoDeportivo}')
+        ->group(function () {
+            Route::get('/disponibilidad-regularizacion', [DisponibilidadRegularizacionController::class, 'show']);
+        });
 
     // ─── Fase 7.2: Asistencia en reservas ───
     Route::middleware('role:admin_parametricas|admin_reservas|funcionario_control')

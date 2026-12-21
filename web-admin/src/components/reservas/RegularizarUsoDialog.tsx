@@ -202,8 +202,8 @@ export default function RegularizarUsoDialog({ open, onOpenChange, onCreada }: P
     setCargandoSlots(true);
     setSlots([]);
     try {
-      const disp = await solicitudesReservaService.disponibilidad(campoId, fecha);
-      setHoraInicioNocheGrilla((disp as any).hora_inicio_noche ?? null);
+      const disp = await solicitudesReservaService.disponibilidadRegularizacion(campoId, fecha);
+      setHoraInicioNocheGrilla((disp as { hora_inicio_noche?: string | null }).hora_inicio_noche ?? null);
       setBloques(disp.abierto ? disp.bloques : []);
     } catch {
       setBloques([]);

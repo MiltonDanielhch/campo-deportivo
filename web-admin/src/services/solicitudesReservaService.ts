@@ -77,6 +77,18 @@ export const solicitudesReservaService = {
     return data.data;
   },
 
+  /** Grilla para regularización (admin): permite consultar fecha <= hoy en Bolivia. */
+  async disponibilidadRegularizacion(campoId: string, fecha: string) {
+    const { data } = await apiClient.get<{
+      data: {
+        abierto: boolean;
+        bloques: Array<{ hora_inicio: string; hora_fin: string; estado: string; precio?: number | null }>;
+        hora_inicio_noche?: string | null;
+      };
+    }>(`/v1/admin/campos/${campoId}/disponibilidad-regularizacion`, { params: { fecha } });
+    return data.data;
+  },
+
   // [B77-B] Regularización de uso tras caída (admin-only). Mismo shape de respuesta
   // que crearDesdeVentanilla (codigo_seguimiento, monto_total, referencia, qr_string).
   regularizar: async (payload: {
