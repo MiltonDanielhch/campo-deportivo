@@ -219,8 +219,8 @@ export default function Funcionarios() {
     if (persona.usuario_sugerido) {
       setUsuario(persona.usuario_sugerido);
     }
-    if (persona.mamore_id) {
-      setMamoreId(persona.mamore_id);
+    if (persona.mamore_id != null) {
+      setMamoreId(String(persona.mamore_id));
     }
     toast.success(`Datos cargados de ${persona.nombre_completo}`);
   };
@@ -260,7 +260,7 @@ export default function Funcionarios() {
     setNombreCompleto(f.nombre_completo);
     setCi(f.ci);
     setUsuario(f.usuario);
-    setMamoreId(f.mamore_id ?? '');
+    setMamoreId(f.mamore_id != null ? String(f.mamore_id) : '');
     setPuedeLoginLocal(Boolean(f.puede_login_local));
     setRolId(f.rol_id);
     setPassword('');
@@ -279,7 +279,7 @@ export default function Funcionarios() {
       nombre_completo: nombreCompleto.trim(),
       ci: ci.trim(),
       usuario: usuario.trim(),
-      mamore_id: mamoreId.trim() ? mamoreId.trim() : null,
+      mamore_id: String(mamoreId ?? '').trim() ? String(mamoreId ?? '').trim() : null,
       puede_login_local: puedeLoginLocal,
       rol_id: rolId,
     };
@@ -383,7 +383,7 @@ export default function Funcionarios() {
         f.nombre_completo.toLowerCase().includes(q) ||
         f.usuario.toLowerCase().includes(q) ||
         f.ci.toLowerCase().includes(q) ||
-        (f.mamore_id ?? '').toLowerCase().includes(q) ||
+        String(f.mamore_id ?? '').toLowerCase().includes(q) ||
         (f.rol?.nombre ?? '').toLowerCase().includes(q),
     );
   }, [funcionarios, busqueda]);
@@ -878,7 +878,7 @@ export default function Funcionarios() {
                 <p className="text-xs text-muted-foreground truncate">
                   {usuario ? `@${usuario}` : '@usuario'} · CI{' '}
                   {ci || '0000000'}
-                  {mamoreId ? ` · Mamoré #${mamoreId}` : ''}
+                  {String(mamoreId ?? '').trim() ? ` · Mamoré #${String(mamoreId).trim()}` : ''}
                 </p>
               </div>
             </div>

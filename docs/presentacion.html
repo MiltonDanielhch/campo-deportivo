@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canchas Deportivas GAD Beni — Flujo de cada proceso</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7faf9; --card:#ffffff; --soft:#e8f4f1;
+  --accent:#0f8f7c; --accent2:#c98a12;
+  --text:#13302c; --muted:#5b7772; --line:#d7e5e1;
+  --bad:#c0533b; --badsoft:#fbebe6; --asksoft:#fff6df; --syssoft:#eef2f5; --sys:#6b7f99;
+}
+html,body{ background:var(--bg); }
+body.reveal-viewport{ background:var(--bg); color:var(--text); }
+.reveal{ font-family:'Inter',system-ui,sans-serif; color:var(--text); font-size:40px; }
+.reveal .slides{ text-align:left; }
+.reveal h1,.reveal h2,.reveal h3{ font-family:'Inter',sans-serif; font-weight:800; letter-spacing:-.01em; text-transform:none; color:var(--text); margin:0 0 .45em; }
+.reveal h2{ font-size:1.3em; margin-bottom:.35em; }
+.reveal .progress{ color:var(--accent); height:5px; }
+.reveal .controls{ color:var(--accent); }
+.reveal a{ color:inherit; text-decoration:none; }
+.kicker{ font-size:.4em; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:var(--accent2); margin-bottom:.5em; display:block; }
+.title-slide{ display:flex; flex-direction:column; justify-content:center; height:100%; }
+.brand{ font-size:2.6em; font-weight:800; letter-spacing:-.02em; color:var(--accent); line-height:1.05; }
+.subbrand{ font-size:.9em; color:var(--text); margin-top:.4em; font-weight:600; }
+.org{ margin-top:1.4em; font-size:.5em; color:var(--muted); line-height:1.6; }
+.divider{ height:100%; display:flex; flex-direction:column; justify-content:center; }
+.divider h2{ font-size:2em; color:var(--accent); }
+.foot{ font-size:15px; color:var(--muted); margin-top:10px; line-height:1.4; }
+.foot b{ color:var(--text); }
+.roles{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-top:6px; }
+.roles.three{ grid-template-columns:repeat(3,1fr); }
+.role{ display:block; background:var(--card); border:1px solid var(--line); border-top:5px solid var(--accent); border-radius:14px; padding:16px 18px; transition:transform .2s, box-shadow .2s; }
+a.role:hover{ transform:translateY(-3px); box-shadow:0 8px 20px rgba(19,48,44,.08); }
+.role b{ display:block; font-size:20px; color:var(--text); }
+.role span{ display:block; font-size:14px; color:var(--muted); line-height:1.4; margin-top:4px; }
+.role.ext{ border-top-color:var(--sys); }
+.role svg{ display:block; width:38px; height:38px; margin-bottom:8px; color:var(--accent); }
+.role.ext svg{ color:var(--sys); }
+.legend{ display:flex; gap:22px; flex-wrap:wrap; margin-top:26px; font-size:15px; color:var(--muted); }
+.legend i{ display:inline-block; width:26px; height:16px; border-radius:5px; vertical-align:-3px; margin-right:6px; border:2px solid; }
+
+.flow{ position:relative; width:1180px; height:540px; font-size:16px; margin-top:20px; }
+.flow.ancha{ overflow:hidden; }
+.flow.ancha .escena{ position:absolute; left:0; top:0; height:100%; transform-origin:0 0; transition:transform .7s ease; }
+.flow.ancha .lane em{ z-index:3; background:#eaf5f2 !important; transition:transform .7s ease; }
+.flow.ancha .lane:nth-child(even) em{ background:#ddebe7 !important; }
+.flow .vista-total{ position:absolute; width:0; height:0; }
+.flow svg.edges{ position:absolute; inset:0; overflow:visible; pointer-events:none; }
+.node{ position:absolute; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center;
+       padding:8px 12px; border-radius:12px; background:var(--card); border:2px solid var(--line);
+       border-left:6px solid var(--accent); line-height:1.2; box-shadow:0 2px 6px rgba(19,48,44,.05); }
+.node b{ font-size:17px; font-weight:700; color:var(--text); }
+.node span{ font-size:13px; color:var(--muted); margin-top:3px; line-height:1.3; }
+.node.k-start{ background:var(--accent); border-color:var(--accent); border-radius:999px; text-align:center; padding:8px 18px; }
+.node.k-start b, .node.k-start span{ color:#fff; }
+.node.k-start span{ opacity:.85; }
+.node.k-ask{ background:var(--asksoft); border:2px dashed var(--accent2); text-align:center; }
+.node.k-ask b{ color:#8a5c05; }
+.node.k-ok{ background:var(--soft); border-color:var(--accent); border-left-width:2px; }
+.node.k-ok b::before{ content:'✓ '; color:var(--accent); }
+.node.k-bad{ background:var(--badsoft); border-color:var(--bad); border-left-width:6px; border-left-color:var(--bad); }
+.node.k-bad b{ color:#9a3d29; }
+.node.k-sys{ background:var(--syssoft); border:2px dashed var(--sys); border-left-width:2px; }
+.node.k-sys b{ color:#3f5370; }
+.lane{ position:absolute; left:0; right:0; border-top:1px dashed var(--line); }
+.lane em{ position:absolute; font-style:normal; font-weight:700; text-transform:uppercase; color:var(--muted); }
+.edge .line{ fill:none; stroke:var(--accent); stroke-width:2.6; stroke-linejoin:round; stroke-linecap:round; }
+.edge.k-back .line{ stroke:var(--bad); }
+.edge.k-alt .line{ stroke:var(--sys); }
+.edge .head{ fill:var(--accent); }
+.edge.k-back .head{ fill:var(--bad); }
+.edge.k-alt .head{ fill:var(--sys); }
+.edge text{ font-size:14px; font-weight:700; fill:var(--text); stroke:var(--bg); stroke-width:6px; paint-order:stroke; stroke-linejoin:round; }
+.edge .dot{ fill:var(--accent2); opacity:0; }
+
+.reveal .slides section .flow .edge.fragment{ opacity:1; visibility:visible; }
+.reveal .slides section .flow .edge.fragment .line{ stroke-dasharray:1 1; stroke-dashoffset:1; transition:stroke-dashoffset .6s ease-in-out; }
+.reveal .slides section .flow .edge.fragment.visible .line{ stroke-dashoffset:0; }
+.reveal .slides section .flow .edge.fragment .head,
+.reveal .slides section .flow .edge.fragment text{ opacity:0; transition:opacity .25s ease; }
+.reveal .slides section .flow .edge.fragment.visible .head,
+.reveal .slides section .flow .edge.fragment.visible text{ opacity:1; transition-delay:.5s; }
+.reveal .slides section .flow .edge.fragment.k-alt .line{ stroke-dasharray:6 6; stroke-dashoffset:0; opacity:0; transition:opacity .5s ease; }
+.reveal .slides section .flow .edge.fragment.k-alt.visible .line{ opacity:1; }
+
+.reveal .slides section .flow .node.fragment{ opacity:0; transform:translateY(14px) scale(.94);
+       transition:opacity .4s ease, transform .45s cubic-bezier(.2,.8,.3,1.25); }
+.reveal .slides section .flow .node.fragment.visible{ opacity:1; transform:none; transition-delay:.3s; }
+.reveal .slides section .flow .node.fragment.current-fragment{ animation:pulse 1.6s ease-out .7s 2; }
+@keyframes pulse{
+  0%{ box-shadow:0 0 0 0 rgba(201,138,18,.55); }
+  100%{ box-shadow:0 0 0 16px rgba(201,138,18,0); }
+}
+
+.flow.lanes .lane{ background:rgba(255,255,255,.55); border-top:1px solid var(--line); }
+.flow.lanes .lane:nth-child(even){ background:rgba(232,244,241,.55); }
+.flow.lanes .lane:last-of-type{ border-bottom:1px solid var(--line); }
+.flow.lanes .lane em{ left:0; top:0; bottom:0; width:130px; display:flex; flex-direction:column; justify-content:center; padding:0 12px; box-sizing:border-box;
+       border-right:3px solid var(--accent); background:rgba(15,143,124,.07); color:var(--text); font-size:13px; letter-spacing:.06em; line-height:1.25; }
+.flow.lanes .lane em svg{ width:32px; height:32px; flex:none; margin-bottom:6px; color:var(--accent); }
+.flow.lanes .node{ padding:6px 10px; }
+.flow.lanes .node b{ font-size:14px; }
+.flow.lanes .node span{ font-size:11.5px; margin-top:2px; }
+.flow.lanes .node.k-start{ padding:6px 12px; }
+
+.flow.lanes .node.k-ask{ background:none; border:none; box-shadow:none; isolation:isolate; align-items:center; text-align:center; }
+.flow.lanes .node.k-ask b{ font-size:12.5px; line-height:1.2; color:#8a5c05; }
+.flow.lanes .node.k-ask span{ font-size:10px; line-height:1.15; margin-top:0; color:#8a5c05; opacity:.85; }
+.node.k-ask svg.rombo{ position:absolute; inset:0; z-index:-1; overflow:visible; }
+.node.k-ask svg.rombo polygon{ fill:var(--asksoft); stroke:var(--accent2); stroke-width:2; stroke-dasharray:6 4; stroke-linejoin:round; }
+.reveal .slides section .flow .node.k-ask.fragment.current-fragment{ animation:pulso-rombo 1.6s ease-out .7s 2; }
+@keyframes pulso-rombo{
+  0%{ filter:drop-shadow(0 0 0 rgba(201,138,18,.75)); }
+  100%{ filter:drop-shadow(0 0 14px rgba(201,138,18,0)); }
+}
+</style>
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+
+  <section>
+    <div class="title-slide">
+      <span class="kicker">Flujos de trabajo</span>
+      <div class="brand">Canchas Deportivas,<br>paso a paso</div>
+      <div class="subbrand">GAD Beni · SEDEDE · Ibare y SIREB / Paitití</div>
+      <div class="org">Gobierno Autónomo Departamental del Beni</div>
+    </div>
+    <aside class="notes">Siete procesos que cubren el sistema completo. Cada diagrama tiene una franja por actor: cada paso está en la franja de quien lo hace. Avanzar con la flecha o espacio.</aside>
+  </section>
+
+  <section>
+    <span class="kicker">Visión general</span>
+    <h2>¿Qué es el sistema?</h2>
+    <p class="foot" style="margin-bottom:18px">Plataforma del GAD Beni para <b>reservar escenarios deportivos</b> y <b>cobrar en línea</b>, integrada con Ibare (acceso) y SIREB / Paitití (cobro).</p>
+    <div class="roles">
+      <div class="role"><b>USUARIO</b><span>Ciudadano o asociación. Reserva franjas y paga el código de cobro.</span></div>
+      <div class="role"><b>PANEL</b><span>Funcionario y admin. Configura campos, cobra en ventanilla y controla la ocupación.</span></div>
+      <div class="role"><b>SISTEMA</b><span>Backend Laravel. Valida rol, disponibilidad y audita cada operación.</span></div>
+      <div class="role ext"><b>EXTERNOS</b><span>Ibare autentica (OAuth2). SIREB / Paitití cobra, confirma y concilia.</span></div>
+    </div>
+    <p class="foot">El ciudadano reserva sin login (solo CI/NIT). El funcionario entra con Ibare. La tarifa la fija SIREB, no el sistema.</p>
+  </section>
+
+  <section>
+    <span class="kicker">Los procesos</span>
+    <h2>Siete flujos, paso a paso</h2>
+    <div class="roles">
+      <a class="role ext" href="#/acceso"><b>Acceso</b><span>Funcionario · Panel · Ibare · Sistema</span></a>
+      <a class="role ext" href="#/parametrica"><b>Alta de campo local</b><span>Funcionario · Sistema · SIREB</span></a>
+      <a class="role" href="#/portal"><b>Reserva en portal</b><span>Ciudadano · Sistema</span></a>
+      <a class="role" href="#/ventanilla"><b>Reserva en ventanilla</b><span>Funcionario · Sistema · SIREB</span></a>
+      <a class="role" href="#/asociacion"><b>Reserva de asociación</b><span>Asociación · Sistema</span></a>
+      <a class="role ext" href="#/pago"><b>Pago y confirmación</b><span>Ciudadano · Sistema · SIREB</span></a>
+      <a class="role ext" href="#/ocupacion"><b>Ocupación y reportes</b><span>Funcionario · Sistema · SIREB</span></a>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--accent);border-color:var(--accent);border-radius:99px"></i>Inicio</span>
+      <span><i style="background:#fff;border-color:var(--line);border-left:5px solid var(--accent)"></i>Paso</span>
+      <span><svg width="30" height="20" viewBox="0 0 30 20" style="vertical-align:-4px;margin-right:6px"><polygon points="15,1.5 28.5,10 15,18.5 1.5,10" fill="#fff6df" stroke="#c98a12" stroke-width="1.6" stroke-dasharray="3 2"/></svg>Decisión</span>
+      <span><i style="background:var(--syssoft);border-color:var(--sys);border-style:dashed"></i>Automático</span>
+      <span><i style="background:var(--soft);border-color:var(--accent)"></i>Resultado</span>
+      <span><i style="background:var(--badsoft);border-color:var(--bad)"></i>Rechazo</span>
+    </div>
+  </section>
+
+  <section id="acceso">
+    <span class="kicker">Proceso · acceso</span>
+    <h2>Acceso</h2>
+    <div class="flow" data-flow="acceso"></div>
+    <p class="foot">Ciudadano entra a <b>/</b> sin login (solo CI/NIT). Funcionario y admin usan <b>/login → Ibare</b>. Si Ibare no responde hay <b>acceso de emergencia</b> local.</p>
+    <aside class="notes">El panel redirige a Ibare con client_id=sedede-web. Ibare valida credenciales y devuelve un código OAuth; el backend valida rol y permisos y lleva al Dashboard. Si las credenciales fallan, se reintenta.</aside>
+  </section>
+
+  <section id="parametrica">
+    <span class="kicker">Proceso · catálogo</span>
+    <h2>Alta de campo local</h2>
+    <div class="flow" data-flow="parametrica"></div>
+    <p class="foot">Los servicios de SIREB se vinculan a un campo local y se clasifican con el <b>Tipo de campo</b>. Un servicio sin campo es un <b>hueco accionable</b>.</p>
+    <aside class="notes">El funcionario abre Paramétricas › Campos Deportivos y refresca el catálogo SIREB. Si el servicio no tiene campo local, se crea el campo simple y se vincula.</aside>
+  </section>
+
+  <section id="portal">
+    <span class="kicker">Proceso · portal</span>
+    <h2>Reserva en portal público</h2>
+    <div class="flow" data-flow="portal"></div>
+    <p class="foot">El portal distingue campo <b>Oficial</b> de <b>Solo convenio</b>. La grilla muestra <b>Disponible · En cobro · Ocupada · Pasada</b>. Regular Bs 50 · Con luces Bs 100.</p>
+    <aside class="notes">El ciudadano abre /campos sin login. Elige un campo Oficial. Ve la grilla de franjas. Selecciona horario. Ingresa CI/NIT y teléfono. Recibe la orden de cobro con código RES-…, QR y código de ventanilla.</aside>
+  </section>
+
+  <section id="ventanilla">
+    <span class="kicker">Proceso · ventanilla</span>
+    <h2>Reserva en ventanilla</h2>
+    <div class="flow" data-flow="ventanilla"></div>
+    <p class="foot">La ventanilla permite reservar con <b>variante arancelaria</b> y <b>turno diurno o nocturno</b>. El precio final lo fija SIREB.</p>
+    <aside class="notes">El funcionario abre Reservas › Nueva reserva. Elige campo, fecha, variante y turno. Elige franja libre o a medida. Completa datos del pagador. Se genera el código y QR.</aside>
+  </section>
+
+  <section id="asociacion">
+    <span class="kicker">Proceso · asociación</span>
+    <h2>Reserva de asociación</h2>
+    <div class="flow" data-flow="asociacion"></div>
+    <p class="foot">La asociación ve los <b>campos con convenio</b> (tarifa Bs 30 / Bs 40) y puede <b>marcar alumnos por franja</b>. Datos del pagador bloqueados.</p>
+    <aside class="notes">La asociación entra por /login. Ve su convenio. Carga alumnos. Elige campo con convenio habilitado. Confirma con datos bloqueados.</aside>
+  </section>
+
+  <section id="pago">
+    <span class="kicker">Proceso · cobro</span>
+    <h2>Pago y confirmación</h2>
+    <div class="flow" data-flow="pago"></div>
+    <p class="foot">Temporizador de <b>14:50</b>. Si no confirma a tiempo, la franja se libera y queda <b>Expirada</b>.</p>
+    <aside class="notes">El ciudadano recibe la orden con QR. Paga por QR Síntesis, ventanilla bancaria o WhatsApp. SIREB registra la liquidación. Al confirmar, el sistema actualiza a Confirmada y emite comprobante.</aside>
+  </section>
+
+  <section id="ocupacion">
+    <span class="kicker">Proceso · control</span>
+    <h2>Ocupación y reportes</h2>
+    <div class="flow" data-flow="ocupacion"></div>
+    <p class="foot">En <b>Ocupación</b> se verifica el código y se registra asistencia. En <b>Reportes</b>: Resumen Gerencial, Económico y Clientes Frecuentes.</p>
+    <aside class="notes">El funcionario entra a Ocupación y verifica un código. Puede reprogramar, anular o regularizar. En Reportes consulta las tres pestañas.</aside>
+  </section>
+
+  <section>
+    <div class="divider">
+      <span class="kicker">Gracias</span>
+      <h2>¿Preguntas?</h2>
+      <p class="foot"><a href="#/2"><b>← Volver al índice de procesos</b></a></p>
+    </div>
+  </section>
+
+</div>
+</div>
+
+<script>
+const ICONOS = {
+  usuario: '<circle cx="12" cy="7" r="4"/><path d="M5.5 21v-2a6.5 6.5 0 0 1 13 0v2"/><path d="M9 14h6"/>',
+  panel: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 10h18M8 4v6"/><circle cx="6" cy="7" r=".8" fill="currentColor"/>',
+  sistema: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/><path d="M7 10h4M7 8h6"/>',
+  ibare: '<path d="M12 2L4 6v6c0 5 3.5 9.7 8 11 4.5-1.3 8-6 8-11V6z"/><path d="M9 12l2 2 4-4"/>',
+  sireb: '<rect x="2" y="6" width="20" height="12" rx="1.5"/><circle cx="12" cy="12" r="3"/><path d="M5.5 12h1M17.5 12h1"/>',
+  banco: '<path d="M3 9l9-5 9 5z"/><path d="M6 10.5v7M10 10.5v7M14 10.5v7M18 10.5v7M3 20h18"/>',
+  ciudadano: '<circle cx="12" cy="7" r="4"/><path d="M5.5 21v-2a6.5 6.5 0 0 1 13 0v2"/>',
+  asociacion: '<circle cx="8" cy="7" r="3"/><circle cx="16" cy="7" r="3"/><path d="M2 20v-1a6 6 0 0 1 12 0v1M10 20v-1a6 6 0 0 1 12 0v1"/>',
+};
+function iconoActor(n){
+  const i = /Usuario|Ciudadano/i.test(n) ? 'ciudadano' : /Panel|Funcionario/i.test(n) ? 'panel'
+    : /Ibare/i.test(n) ? 'ibare' : /SIREB|Paititi/i.test(n) ? 'sireb' : /Banco/i.test(n) ? 'banco'
+    : /Asociaci/i.test(n) ? 'asociacion' : /Sistema/i.test(n) ? 'sistema' : null;
+  return i ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + ICONOS[i] + '</svg>' : '';
+}
+document.querySelectorAll('.role > b').forEach(b => b.insertAdjacentHTML('beforebegin', iconoActor(b.textContent)));
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+const ANCHO = 1180, ALTO = 540, COL0 = 145, H = 74, HR = 84, MARGEN = 10;
+
+const FLOWS = {
+  acceso: {
+    ancho: 1800, cols: 9,
+    lanes: [{ n:'Funcionario', h:110 }, { n:'Panel', h:110 }, { n:'Ibare', h:220 }, { n:'Sistema', h:100 }],
+    nodes: [
+      { id:'f0', ln:0, c:0, k:'start', t:'Abre /login', s:'canchas-admin', h:70, f:1 },
+      { id:'f1', ln:0, c:1, t:'Clic en Ibare', s:'Iniciar sesión', h:70, f:2 },
+      { id:'p2', ln:1, c:2, k:'sys', t:'Redirige a Ibare', s:'client_id=sedede-web', h:70, f:3 },
+      { id:'i3', ln:2, c:3, row:'u', k:'ask', t:'¿Clave correcta?', h:80, f:4 },
+      { id:'i4u', ln:2, c:4, row:'u', k:'ok', t:'Devuelve código', s:'OAuth2', h:60, f:5 },
+      { id:'i4l', ln:2, c:3, row:'l', k:'bad', t:'Acceso denegado', h:60, f:6 },
+      { id:'s5', ln:3, c:5, k:'sys', t:'Valida rol y permisos', h:70, f:7 },
+      { id:'p5', ln:1, c:5, k:'ok', t:'Dashboard /panel', s:'Resumen del día', h:70, f:8 },
+    ],
+    edges: [
+      { a:'f0:r', b:'f1:l', f:2 },
+      { a:'f1:b', b:'p2:t', f:3 },
+      { a:'p2:r', b:'i3:l', f:4 },
+      { a:'i3:r', b:'i4u:l', f:5, l:'Sí' },
+      { a:'i3:b', b:'i4l:t', f:6, l:'No', k:'back' },
+      { a:'i4u:r', b:'s5:l', f:7 },
+      { a:'s5:t', b:'p5:b', f:8 },
+    ],
+  },
+  parametrica: {
+    ancho: 1800, cols: 9,
+    lanes: [{ n:'Funcionario', h:130 }, { n:'Sistema', h:240 }, { n:'SIREB', h:170 }],
+    nodes: [
+      { id:'f0', ln:0, c:0, k:'start', t:'Abre Campos', s:'Paramétricas', h:70, f:1 },
+      { id:'f1', ln:0, c:1, t:'Refrescar catálogo', s:'o sincronizar tarifas', h:70, f:2 },
+      { id:'s2', ln:1, c:2, row:'u', k:'sys', t:'Consulta SIREB', h:60, f:3 },
+      { id:'si3', ln:2, c:3, k:'sys', t:'Servicios SIREB', s:'Alquiler · Hora', h:70, f:4 },
+      { id:'s4', ln:1, c:4, k:'ask', t:'¿Campo local?', h:84, f:5 },
+      { id:'s5l', ln:1, c:5, row:'l', k:'bad', t:'Hueco accionable', s:'Crear campo simple', h:70, f:6 },
+      { id:'s5u', ln:1, c:5, row:'u', k:'ok', t:'Campo operativo', s:'Vinculado + tipo', h:70, f:7 },
+    ],
+    edges: [
+      { a:'f0:r', b:'f1:l', f:2 },
+      { a:'f1:b', b:'s2:t', f:3 },
+      { a:'s2:b', b:'si3:t', f:4 },
+      { a:'si3:r', b:'s4:l', f:5 },
+      { a:'s4:r', b:'s5l:l', f:6, l:'No', k:'back' },
+      { a:'s4:r', b:'s5u:l', f:7, l:'Sí' },
+    ],
+  },
+  portal: {
+    ancho: 2000, cols: 10,
+    lanes: [{ n:'Ciudadano', h:250 }, { n:'Sistema', h:250 }],
+    nodes: [
+      { id:'c0', ln:0, c:0, row:'u', k:'start', t:'Abre /campos', s:'Portal público', h:70, f:1 },
+      { id:'c1', ln:0, c:1, row:'u', t:'Campo Oficial', s:'Precio público', h:70, f:2 },
+      { id:'s2', ln:1, c:2, row:'u', k:'sys', t:'Grilla de franjas', s:'Regular Bs 50 · Con luces Bs 100', h:80, f:3 },
+      { id:'c3', ln:0, c:3, row:'l', t:'Selecciona franja', s:'13:00-14:00 Bs 50', h:70, f:4 },
+      { id:'s4', ln:1, c:4, row:'l', k:'sys', t:'Calcula precio', s:'Automático', h:60, f:5 },
+      { id:'c5', ln:0, c:5, row:'l', t:'Ingresa CI/NIT', s:'Y teléfono', h:70, f:6 },
+      { id:'s6', ln:1, c:6, row:'l', k:'ok', t:'Orden de cobro', s:'RES-… + QR', h:70, f:7 },
+    ],
+    edges: [
+      { a:'c0:r', b:'c1:l', f:2 },
+      { a:'c1:b', b:'s2:t', f:3 },
+      { a:'s2:r', b:'c3:l', f:4 },
+      { a:'c3:b', b:'s4:t', f:5 },
+      { a:'s4:r', b:'c5:l', f:6 },
+      { a:'c5:b', b:'s6:t', f:7 },
+    ],
+  },
+  ventanilla: {
+    ancho: 2200, cols: 11,
+    lanes: [{ n:'Funcionario', h:180 }, { n:'Sistema', h:180 }, { n:'SIREB', h:180 }],
+    nodes: [
+      { id:'f0', ln:0, c:0, row:'u', k:'start', t:'Nueva reserva', s:'Ventanilla', h:70, f:1 },
+      { id:'f1', ln:0, c:1, row:'u', t:'Campo + fecha', s:'Alquiler Coliseo', h:70, f:2 },
+      { id:'f2', ln:0, c:2, row:'u', t:'Variante + turno', s:'Convenio · Diurno Bs 30', h:70, f:3 },
+      { id:'f3', ln:0, c:3, row:'u', t:'Franja libre o a medida', s:'12:00-13:00', h:70, f:4 },
+      { id:'fbad', ln:1, c:3, row:'l', k:'bad', t:'Franja pasada', s:'No se vende · Regularizar', h:70, f:5 },
+      { id:'f4', ln:0, c:4, row:'u', t:'Datos del pagador', s:'CI/NIT', h:70, f:5 },
+      { id:'s4', ln:1, c:4, row:'l', k:'sys', t:'Estimación SIREB', s:'El precio lo fija SIREB', h:70, f:6 },
+      { id:'s5', ln:0, c:5, row:'u', k:'ok', t:'Orden de cobro', s:'RES-… + QR + código', h:70, f:7 },
+      { id:'si5', ln:2, c:5, row:'u', k:'sys', t:'Liquidación pendiente', s:'Emisión · vencimiento', h:70, f:8 },
+    ],
+    edges: [
+      { a:'f0:r', b:'f1:l', f:2 },
+      { a:'f1:r', b:'f2:l', f:3 },
+      { a:'f2:r', b:'f3:l', f:4 },
+      { a:'f3:b', b:'fbad:t', f:5, k:'back' },
+      { a:'f3:r', b:'f4:l', f:5 },
+      { a:'f4:b', b:'s4:t', f:6 },
+      { a:'f4:r', b:'s5:l', f:7 },
+      { a:'s5:b', b:'si5:t', f:8 },
+    ],
+  },
+  asociacion: {
+    ancho: 2200, cols: 11,
+    lanes: [{ n:'Asociación', h:260 }, { n:'Sistema', h:260 }],
+    nodes: [
+      { id:'a0', ln:0, c:0, row:'u', k:'start', t:'Abre /login', s:'Portal de asociación', h:70, f:1 },
+      { id:'a1', ln:0, c:1, row:'u', t:'CI + contraseña', s:'Temporal · futuro Ibare', h:70, f:2 },
+      { id:'a2', ln:0, c:2, row:'u', t:'Mi asociación', s:'Convenio 000004', h:70, f:3 },
+      { id:'a3', ln:0, c:3, row:'u', t:'Carga alumnos', s:'CI · nombre · fecha', h:70, f:4 },
+      { id:'a4', ln:0, c:4, row:'u', t:'Catálogo con convenio', s:'2 de 2 reservables', h:70, f:5 },
+      { id:'a5', ln:0, c:5, row:'u', t:'Elige franja', s:'Regular Bs 30', h:70, f:6 },
+      { id:'a6', ln:0, c:6, row:'l', t:'Confirma', s:'Datos bloqueados', h:70, f:7 },
+      { id:'s7', ln:1, c:6, row:'l', k:'ok', t:'Orden de cobro', s:'RES-… + QR', h:70, f:8 },
+    ],
+    edges: [
+      { a:'a0:r', b:'a1:l', f:2 },
+      { a:'a1:r', b:'a2:l', f:3 },
+      { a:'a2:r', b:'a3:l', f:4 },
+      { a:'a3:r', b:'a4:l', f:5 },
+      { a:'a4:r', b:'a5:l', f:6 },
+      { a:'a5:b', b:'a6:t', f:7 },
+      { a:'a6:b', b:'s7:t', f:8 },
+    ],
+  },
+  pago: {
+    ancho: 2000, cols: 10,
+    lanes: [{ n:'Ciudadano', h:110 }, { n:'Sistema', h:220 }, { n:'SIREB', h:210 }],
+    nodes: [
+      { id:'c0', ln:0, c:0, k:'start', t:'Recibe orden', s:'RES-… + QR', h:70, f:1 },
+      { id:'c1', ln:0, c:1, t:'Paga el código', s:'QR · banco · WhatsApp', h:70, f:2 },
+      { id:'s2', ln:2, c:2, k:'sys', t:'Liquidación', s:'Pendiente · vence', h:70, f:3 },
+      { id:'s3', ln:2, c:3, k:'ask', t:'¿Pago confirmado?', h:84, f:4 },
+      { id:'si4', ln:1, c:4, row:'u', k:'sys', t:'Webhook / consulta', h:60, f:5 },
+      { id:'si5u', ln:1, c:5, row:'u', k:'ok', t:'Confirmada', s:'Comprobante', h:60, f:6 },
+      { id:'si5l', ln:1, c:5, row:'l', k:'bad', t:'Expirada', s:'Libera la franja', h:60, f:7 },
+    ],
+    edges: [
+      { a:'c0:r', b:'c1:l', f:2 },
+      { a:'c1:b', b:'s2:t', f:3 },
+      { a:'s2:r', b:'s3:l', f:4 },
+      { a:'s3:r', b:'si4:l', f:5, l:'Sí' },
+      { a:'si4:r', b:'si5u:l', f:6 },
+      { a:'s3:r', b:'si5l:l', f:7, l:'No', k:'back' },
+    ],
+  },
+  ocupacion: {
+    ancho: 2200, cols: 11,
+    lanes: [{ n:'Funcionario', h:130 }, { n:'Sistema', h:220 }, { n:'SIREB', h:190 }],
+    nodes: [
+      { id:'f0', ln:0, c:0, k:'start', t:'Ocupación', s:'Operación', h:70, f:1 },
+      { id:'f1', ln:0, c:1, t:'Verifica código', s:'RES- · PIS- · RSV-', h:70, f:2 },
+      { id:'s2', ln:1, c:2, k:'ask', t:'¿Código válido?', h:84, f:3 },
+      { id:'s3u', ln:1, c:3, row:'u', k:'ok', t:'Franja verificada', s:'Habilita asistencia', h:70, f:4 },
+      { id:'s3l', ln:1, c:3, row:'l', k:'bad', t:'No encontrado', h:60, f:5 },
+      { id:'f4', ln:0, c:4, t:'Asistencia / cambios', s:'Reprogramar · anular', h:70, f:6 },
+      { id:'s5', ln:1, c:5, t:'Reportes', s:'Resumen · Económico', h:70, f:7 },
+      { id:'si5', ln:2, c:5, k:'sys', t:'Conciliación', s:'oficial SIREB', h:70, f:8 },
+    ],
+    edges: [
+      { a:'f0:r', b:'f1:l', f:2 },
+      { a:'f1:b', b:'s2:t', f:3 },
+      { a:'s2:r', b:'s3u:l', f:4, l:'Sí' },
+      { a:'s2:r', b:'s3l:l', f:5, l:'No', k:'back' },
+      { a:'s3u:r', b:'f4:l', f:6 },
+      { a:'f4:r', b:'s5:l', f:7 },
+      { a:'s5:b', b:'si5:t', f:8 },
+    ],
+  },
+};
+
+function anchor(n, side, otro){
+  switch(side){
+    case 'r': return [n.x + n.w, n.y + n.h/2];
+    case 'l': return [n.x, n.y + n.h/2];
+    case 't': return [otro ? otro[0] : n.x + n.w/2, n.y];
+    case 'b': return [otro ? otro[0] : n.x + n.w/2, n.y + n.h];
+  }
+}
+function route(p1, s1, p2, s2){
+  const hz = s => s === 'l' || s === 'r';
+  if (hz(s1) && hz(s2)){
+    if (s1 === s2){
+      const X = s1 === 'r' ? Math.max(p1[0], p2[0]) + 32 : Math.min(p1[0], p2[0]) - 32;
+      return [p1, [X, p1[1]], [X, p2[1]], p2];
+    }
+    if (p1[1] === p2[1]) return [p1, p2];
+    const mx = (p1[0] + p2[0]) / 2;
+    return [p1, [mx, p1[1]], [mx, p2[1]], p2];
+  }
+  if (!hz(s1) && !hz(s2)){
+    if (s1 === s2){
+      const Y = s1 === 'b' ? Math.max(p1[1], p2[1]) + 30 : Math.min(p1[1], p2[1]) - 30;
+      return [p1, [p1[0], Y], [p2[0], Y], p2];
+    }
+    if (p1[0] === p2[0]) return [p1, p2];
+    const my = (p1[1] + p2[1]) / 2;
+    return [p1, [p1[0], my], [p2[0], my], p2];
+  }
+  return hz(s1) ? [p1, [p2[0], p1[1]], p2] : [p1, [p1[0], p2[1]], p2];
+}
+function el(tag, attrs, parent){
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function build(box, spec){
+  const cols = spec.cols || 6, W = spec.ancho || ANCHO;
+  const COLW = (W - COL0 - 5) / cols, NODEW = COLW - 24;
+  box.classList.add('lanes');
+  if (spec.ancho){
+    box.classList.add('ancha');
+    const esc = document.createElement('div');
+    esc.className = 'escena';
+    esc.style.width = W + COLW + 'px';
+    esc.dataset.colw = COLW;
+    esc.dataset.w = W;
+    box.appendChild(esc);
+    box = esc;
+  }
+  const byId = {};
+  const lanes = spec.lanes.map(l => typeof l === 'string' ? { n:l } : { ...l });
+  let top = 0;
+  lanes.forEach(l => { l.h = l.h || ALTO / lanes.length; l.top = top; top += l.h; });
+  spec.nodes.forEach(n => {
+    const rombo = n.k === 'ask';
+    n.h = n.h || (rombo ? HR : H);
+    n.w = n.w || (rombo ? COLW - 4 : NODEW + ((n.cs || 1) - 1) * COLW);
+    if (n.c != null) n.x = COL0 + n.c * COLW + (rombo ? (NODEW - n.w) / 2 : 0);
+    if (n.ln != null && n.y == null){
+      const L = lanes[n.ln];
+      n.y = n.row === 'u' ? L.top + MARGEN : n.row === 'l' ? L.top + L.h - n.h - MARGEN : L.top + (L.h - n.h) / 2;
+    }
+    n.x = Math.round(n.x); n.y = Math.round(n.y); n.w = Math.round(n.w);
+    byId[n.id] = n;
+  });
+  lanes.forEach(l => {
+    const d = document.createElement('div');
+    d.className = 'lane';
+    d.style.top = l.top + 'px';
+    d.style.height = l.h + 'px';
+    d.innerHTML = '<em>' + iconoActor(l.n) + '<span>' + l.n + '</span></em>';
+    box.appendChild(d);
+  });
+  const svg = el('svg', { class:'edges', viewBox:'0 0 ' + W + ' ' + ALTO, width:W, height:ALTO });
+  box.appendChild(svg);
+  spec.edges.forEach(e => {
+    const [ia, sa] = e.a.split(':'), [ib, sbRaw] = e.b.split(':');
+    const alinear = sbRaw.endsWith('='), sb = sbRaw.replace('=', '');
+    const p1 = anchor(byId[ia], sa), p2 = anchor(byId[ib], sb, alinear ? p1 : null);
+    const pts = e.via ? [p1, ...e.via, p2] : route(p1, sa, p2, sb);
+    const d = 'M' + pts.map(p => p.join(' ')).join(' L');
+    const g = el('g', { class: 'edge fragment' + (e.k ? ' k-' + e.k : ''), 'data-fragment-index': e.f }, svg);
+    el('path', e.k === 'alt' ? { class:'line', d } : { class:'line', d, pathLength:1 }, g);
+    const [ax, ay] = pts[pts.length - 2], [bx, by] = pts[pts.length - 1];
+    const ang = Math.atan2(by - ay, bx - ax), s = 11;
+    const pa = [bx - s*Math.cos(ang) + s*.55*Math.sin(ang), by - s*Math.sin(ang) - s*.55*Math.cos(ang)];
+    const pb = [bx - s*Math.cos(ang) - s*.55*Math.sin(ang), by - s*Math.sin(ang) + s*.55*Math.cos(ang)];
+    el('polygon', { class:'head', points: [[bx,by], pa, pb].map(p => p.join(',')).join(' ') }, g);
+    if (e.l && byId[ia].k === 'ask'){
+      const t = el('text', sa === 'b' ? { x: p1[0] + 12, y: p1[1] + 5, 'text-anchor':'start' } : { x: p1[0] + 1 + (e.lx || 0), y: p1[1] - 9, 'text-anchor':'middle' }, g);
+      t.textContent = e.l;
+    } else if (e.l){
+      let i = 0, best = -1;
+      const segs = pts.length - 1;
+      for (let j = 0; j < segs; j++){
+        const len = Math.hypot(pts[j+1][0] - pts[j][0], pts[j+1][1] - pts[j][1]);
+        if (len > best){ best = len; i = j; }
+      }
+      const [x1, y1] = pts[i], [x2, y2] = pts[i+1];
+      const vertical = Math.abs(x1 - x2) < 1;
+      const t = el('text', {
+        x: (vertical ? x1 + 9 : (x1 + x2) / 2) + (e.lx || 0),
+        y: (vertical ? (y1 + y2) / 2 + 5 : y1 - 8) + (e.ly || 0),
+        'text-anchor': vertical ? 'start' : 'middle',
+      }, g);
+      t.textContent = e.l;
+    }
+    const dot = el('circle', { class:'dot', r:6 }, g);
+    el('animateMotion', { dur:'0.75s', begin:'indefinite', path:d, fill:'freeze' }, dot);
+    el('animate', { attributeName:'opacity', values:'0;1;1;0', dur:'0.75s', begin:'indefinite', fill:'freeze' }, dot);
+  });
+  spec.nodes.forEach(n => {
+    const d = document.createElement('div');
+    d.className = 'node k-' + (n.k || 'step') + (n.f ? ' fragment' : '');
+    if (n.f) d.dataset.fragmentIndex = n.f;
+    Object.assign(d.style, { left: n.x + 'px', top: n.y + 'px', width: n.w + 'px', height: n.h + 'px' });
+    d.innerHTML = '<b>' + n.t + '</b>' + (n.s ? '<span>' + n.s + '</span>' : '');
+    if (n.k === 'ask'){
+      const r = el('svg', { class:'rombo', viewBox:'0 0 ' + n.w + ' ' + n.h, width:n.w, height:n.h });
+      el('polygon', { points: [[n.w/2, 1.5], [n.w - 1.5, n.h/2], [n.w/2, n.h - 1.5], [1.5, n.h/2]].map(p => p.join(',')).join(' ') }, r);
+      d.prepend(r);
+      d.style.padding = '0 ' + Math.round(n.w * 0.2) + 'px';
+    }
+    box.appendChild(d);
+  });
+}
+
+document.querySelectorAll('.flow[data-flow]').forEach(box => {
+  build(box, FLOWS[box.dataset.flow]);
+  if (box.classList.contains('ancha')) box.insertAdjacentHTML('beforeend', '<i class="vista-total fragment"></i>');
+});
+
+function camara(box){
+  const esc = box.querySelector('.escena'), W = +esc.dataset.w, colw = +esc.dataset.colw;
+  const nodos = [...esc.querySelectorAll('.node.fragment')];
+  const f = Math.max(-1, ...nodos.filter(n => n.classList.contains('visible')).map(n => +n.dataset.fragmentIndex));
+  let dx = 0;
+  for (let k = 0; k <= f; k++){
+    const cur = nodos.filter(n => +n.dataset.fragmentIndex === k);
+    if (!cur.length) continue;
+    const izq = Math.min(...cur.map(n => n.offsetLeft)), der = Math.max(...cur.map(n => n.offsetLeft + n.offsetWidth));
+    if (der > dx + ANCHO - 20) dx = Math.ceil((der - ANCHO + 20) / colw) * colw;
+    if (izq < dx + COL0) dx = Math.floor((izq - COL0 + 15) / colw) * colw;
+  }
+  dx = Math.max(0, Math.min(dx, Math.ceil((W - ANCHO) / colw) * colw));
+  const total = box.querySelector('.vista-total.visible');
+  esc.style.transform = total ? 'translateY(' + ALTO * (1 - ANCHO / W) / 2 + 'px) scale(' + ANCHO / W + ')' : 'translateX(' + -dx + 'px)';
+  esc.querySelectorAll('.lane em').forEach(e => e.style.transform = total ? '' : 'translateX(' + dx + 'px)');
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<script>
+Reveal.initialize({
+  hash: true, center: true, controls: true, progress: true,
+  slideNumber: 'c/t', transition: 'slide',
+  width: 1280, height: 720, margin: 0.04,
+  plugins: [ RevealNotes ]
+});
+const camaras = s => s && s.querySelectorAll('.flow.ancha').forEach(camara);
+['fragmentshown', 'fragmenthidden'].forEach(t => Reveal.on(t, () => camaras(Reveal.getCurrentSlide())));
+Reveal.on('slidechanged', ev => camaras(ev.currentSlide));
+Reveal.on('ready', ev => camaras(ev.currentSlide));
+Reveal.on('fragmentshown', ev => {
+  (ev.fragments || [ev.fragment]).forEach(f => {
+    if (!f.classList.contains('edge')) return;
+    f.querySelectorAll('animateMotion, animate').forEach(a => a.beginElement());
+  });
+});
+</script>
+</body>
+</html>

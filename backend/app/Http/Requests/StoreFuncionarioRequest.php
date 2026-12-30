@@ -35,8 +35,8 @@ class StoreFuncionarioRequest extends FormRequest
             'usuario' => [
                 'required',
                 'string',
-                'max:50',
-                'regex:/^[a-z0-9._]+$/',
+                'max:100',
+                'regex:/^[a-z0-9._-]+(@[a-z0-9.-]+\.[a-z]{2,})?$/',
                 $funcionarioId
                     ? Rule::unique('funcionarios', 'usuario')->ignore($funcionarioId)
                     : Rule::unique('funcionarios', 'usuario'),
@@ -63,7 +63,7 @@ class StoreFuncionarioRequest extends FormRequest
             'ci.regex' => 'El CI solo permite letras mayúsculas y números.',
             'usuario.required' => 'El usuario es obligatorio.',
             'usuario.unique' => 'Ya existe un funcionario con ese usuario.',
-            'usuario.regex' => 'El usuario solo permite minúsculas, números, punto y guión bajo.',
+            'usuario.regex' => 'El usuario debe ser en minúsculas (letras, números, punto, guión o correo institucional válido).',
             'mamore_id.max' => 'El ID de Mamoré no puede superar los 100 caracteres.',
             'puede_login_local.boolean' => 'El campo de login local debe ser verdadero o falso.',
             'password.required' => 'La contraseña es obligatoria para cuentas con login local.',
